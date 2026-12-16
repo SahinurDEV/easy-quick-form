@@ -11,7 +11,8 @@ import useAxiosPrivate from '../../hooks/useAxiosPrivate';
 import Error from '../../pages/Error';
 import LoadingSvg from '@/assets/loading.svg';
 import Input from '../ui/Input';
-import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
+import { ChevronLeftIcon, ChevronRightIcon, DownloadIcon } from 'lucide-react';
+import { downloadCsv, responsesToCsv } from '@/utils/csv';
 import { Button } from '../ui/Button';
 import { ScrollArea } from '../ui/ScrollArea';
 import { useState } from 'react';
@@ -86,7 +87,23 @@ export default function ResponsesDialog({
         ) : (
           <>
             <DialogHeader className="space-y-4">
-              <DialogTitle>{data.length} Responses</DialogTitle>
+              <div className="flex items-center justify-between pr-6">
+                <DialogTitle>{data.length} Responses</DialogTitle>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    downloadCsv(
+                      `form-${formId}-responses.csv`,
+                      responsesToCsv(data),
+                    )
+                  }
+                >
+                  <DownloadIcon className="mr-1.5 h-4 w-4" />
+                  Download CSV
+                </Button>
+              </div>
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-4">
                   <Button
