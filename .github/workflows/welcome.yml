@@ -1,0 +1,29 @@
+name: Welcome
+
+# Greets people on their first issue or pull request. It never checks out or
+# runs the contributor's code, so pull_request_target is safe here.
+on:
+  issues:
+    types: [opened]
+  pull_request_target:
+    types: [opened]
+
+permissions:
+  issues: write
+  pull-requests: write
+
+jobs:
+  welcome:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/first-interaction@v3
+        with:
+          issue_message: |
+            👋 Thanks for opening your first issue in Easy Quick Form! A maintainer will take a look soon.
+            If you would like to work on it yourself, say so here and we will assign it to you.
+            Browse [good first issues](https://github.com/SahinurDEV/easy-quick-form/labels/good%20first%20issue) for more ways to help.
+          pr_message: |
+            🎉 Thanks for your first pull request to Easy Quick Form!
+            CI will run once a maintainer approves it (GitHub asks for that on first contributions).
+            Please make sure the checklist in the PR template is done; [CONTRIBUTING.md](https://github.com/SahinurDEV/easy-quick-form/blob/main/CONTRIBUTING.md) explains how to run the checks locally.
+            Once merged and green, your change is live on https://eqf.sahinur.dev within a few minutes.

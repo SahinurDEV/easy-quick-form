@@ -83,12 +83,14 @@ committing, or `pnpm format:check` to verify (CI runs the check).
 
 ## Deployment
 
-`main` auto-deploys to Vercel (two projects: `client/` → static site, `server/` →
-serverless function). See [Deploying to Vercel](./README.md#deploying-to-vercel) for how
-it is wired. If your change adds an environment variable, document it in the matching
-`.env.example` and mention it in your PR so a maintainer can add it on Vercel.
-Keep `app.listen` out of `src/app.ts` (only `src/server.ts` listens) so the app still
-works as a serverless function.
+There is nothing to deploy by hand. Once your PR is merged and CI passes on `main`,
+the production server at https://eqf.sahinur.dev picks the commit up within a few
+minutes (see [`deploy/`](./deploy/README.md) for how). That is why CI must be green:
+a red `main` never ships.
+
+If your change adds an environment variable, document it in the matching
+`.env.example` (and in `deploy/README.md` if production needs it) and mention it in
+your PR so a maintainer can set it on the server.
 
 ## Good first issues
 

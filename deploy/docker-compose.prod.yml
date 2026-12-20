@@ -1,0 +1,28 @@
+# Production overrides for a single server behind a host nginx (see
+# deploy/nginx.conf.example). Run from the repo root:
+#
+#   docker compose -f docker-compose.yml -f deploy/docker-compose.prod.yml up -d --build
+#
+# Set CLIENT_URL, the JWT secrets, VITE_SECRET_KEY and the Google OAuth values in
+# a root .env file (never commit it). Every port binds to 127.0.0.1, so only the
+# host nginx can reach the containers; MongoDB is not published at all.
+name: easy-quick-form
+
+services:
+  mongo:
+    ports: !reset []
+
+  server:
+    ports: !override
+      - '127.0.0.1:8010:8000'
+    environment:
+      CLIENT_URL: ${CLIENT_URL:?set CLIENT_URL in .env, e.g. https://forms.example.com}
+      TRUST_PROXY: '1'
+
+  client:
+    build:
+      args:
+        # Same origin as the site: nginx sends /api/ to the server container.
+        VITE_BACKEND_BASE_URL: /api/v1
+    ports: !override
+      - '127.0.0.1:8081:80'

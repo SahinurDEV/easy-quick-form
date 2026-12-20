@@ -1,0 +1,82 @@
+# Deploying Easy Quick Form to your own server
+
+The live instance at **https://eqf.sahinur.dev** runs exactly this setup: Docker
+Compose on one Linux server, a host nginx in front of it, and a timer that deploys
+every commit on `main` once CI has passed on it.
+
+```
+push to main ──► GitHub Actions CI (lint, tests, build)
+                         │ green
+server timer (every 2 min) ──► git checkout ──► docker compose up --build ──► health check
+                                                                  │ unhealthy
+                                                                  └─► roll back to the previous commit
+```
+
+## What is in this folder
+
+| File                                             | What it does                                                                    |
+| ------------------------------------------------ | ------------------------------------------------------------------------------- |
+| `docker-compose.prod.yml`                        | Production overrides: loopback-only ports, no public MongoDB, same-origin API   |
+| `nginx.conf.example`                             | Host nginx site: `/api/` → server container, everything else → client container |
+| `auto-deploy.sh`                                 | Deploys the newest commit whose CI passed, with health check and rollback       |
+| `systemd/easy-quick-form-deploy.{service,timer}` | Runs `auto-deploy.sh` every 2 minutes                                           |
+
+## One-time setup
+
+Needs Docker with the Compose plugin, nginx, certbot, git, curl and python3.
+
+```bash
+# 1. Get the code
+git clone https://github.com/SahinurDEV/easy-quick-form.git /opt/easy-quick-form
+cd /opt/easy-quick-form
+
+# 2. Secrets (root .env, never committed)
+umask 077
+cat > .env <<ENV
+CLIENT_URL=https://forms.example.com
+ACCESS_TOKEN_SECRET=$(openssl rand -hex 64)
+REFRESH_TOKEN_SECRET=$(openssl rand -hex 64)
+VITE_SECRET_KEY=$(openssl rand -hex 32)
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+ENV
+
+# 3. First start
+docker compose -f docker-compose.yml -f deploy/docker-compose.prod.yml up -d --build
+
+# 4. nginx + HTTPS (point your domain's A record at the server first)
+cp deploy/nginx.conf.example /etc/nginx/sites-available/easy-quick-form
+sed -i 's/forms.example.com/<your domain>/' /etc/nginx/sites-available/easy-quick-form
+ln -s /etc/nginx/sites-available/easy-quick-form /etc/nginx/sites-enabled/
+nginx -t && systemctl reload nginx
+certbot --nginx -d <your domain> --redirect
+
+# 5. Automatic deploys
+install -m 755 deploy/auto-deploy.sh /usr/local/sbin/easy-quick-form-deploy
+cp deploy/systemd/easy-quick-form-deploy.* /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now easy-quick-form-deploy.timer
+```
+
+Sign-in is Google-only: create an OAuth client in Google Cloud Console, add your
+domain as an **Authorized JavaScript origin**, put the ID and secret in `.env`, and
+run `FORCE=1 /usr/local/sbin/easy-quick-form-deploy` to rebuild the client with it.
+
+If you deploy a fork, also set `GITHUB_REPO=<owner>/<repo>` for the service (for
+example with `systemctl edit easy-quick-form-deploy.service`).
+
+## Day to day
+
+```bash
+journalctl -u easy-quick-form-deploy -n 50      # what the deploys did
+systemctl list-timers easy-quick-form-deploy    # when the next check runs
+FORCE=1 /usr/local/sbin/easy-quick-form-deploy  # rebuild now (e.g. after editing .env)
+docker compose -f docker-compose.yml -f deploy/docker-compose.prod.yml logs -f server
+```
+
+The installed script is a copy, so a change to `deploy/auto-deploy.sh` on `main`
+only takes effect after you run the `install` line again. That keeps code merged to
+`main` from changing what runs as root on the host without a maintainer looking.
+
+A commit whose CI failed, or that did not come up healthy, is skipped until a newer
+commit lands. MongoDB data lives in the `easy-quick-form_mongo-data` Docker volume.
