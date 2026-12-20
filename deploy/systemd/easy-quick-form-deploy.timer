@@ -1,0 +1,10 @@
+[Unit]
+Description=Check for a new green commit of Easy Quick Form every 2 minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=2min
+Unit=easy-quick-form-deploy.service
+
+[Install]
+WantedBy=timers.target

@@ -100,14 +100,6 @@ export const saveAvatar = async (
     });
   }
 
-  // Serverless filesystems are read-only/ephemeral: without Cloudinary there
-  // is nowhere durable to store the file, so reject the upload cleanly.
-  if (process.env.VERCEL)
-    throw new AppError(
-      'Avatar uploads are not configured on this server yet.',
-      503,
-    );
-
   const uploadDir = path.join(__dirname, '..', '..', 'public', 'img', 'users');
   if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
   await fs.promises.writeFile(path.join(uploadDir, filename), buffer);

@@ -6,7 +6,23 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Self-hosted continuous deployment in `deploy/`: production Compose overrides, nginx
+  site, and a systemd timer that deploys each commit on `main` after CI passes, with a
+  health check and automatic rollback. The live demo moved to https://eqf.sahinur.dev.
+- Welcome message for first-time contributors, CODEOWNERS, and a Discussions link in
+  the issue chooser.
+
+### Removed
+
+- Vercel deployment (`vercel.json` files, the serverless entry `server/api/index.js`,
+  the `vercel-build` script) and the old Netlify origin in the CORS allow-list.
+
 ### Fixed
+
+- The client Docker image now passes `VITE_SECRET_KEY` to the build, so the app no
+  longer runs without a key for its stored auth state.
 
 - Server: `findOneAndUpdate` / `findByIdAndUpdate` use `returnDocument: 'after'` instead of
   the deprecated `new: true`, so the Mongoose deprecation warning is gone (#103).
