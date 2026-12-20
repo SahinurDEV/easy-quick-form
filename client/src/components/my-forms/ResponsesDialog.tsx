@@ -11,11 +11,12 @@ import useAxiosPrivate from '../../hooks/useAxiosPrivate';
 import Error from '../../pages/Error';
 import LoadingSvg from '@/assets/loading.svg';
 import Input from '../ui/Input';
-import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
+import { ChevronLeftIcon, ChevronRightIcon, DownloadIcon } from 'lucide-react';
 import { Button } from '../ui/Button';
 import { ScrollArea } from '../ui/ScrollArea';
 import { useState } from 'react';
 import BubbleMenuEditor from '../shared/BubbleMenuEditor';
+import { downloadCsv, responsesToCsv } from './responsesToCsv';
 import { format } from 'date-fns';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
@@ -58,6 +59,10 @@ export default function ResponsesDialog({
 
   const [responseNum, setResponseNum] = useState(1);
 
+  const handleDownloadCsv = () => {
+    downloadCsv(responsesToCsv(data ?? []), `form-${formId}-responses.csv`);
+  };
+
   return (
     <Dialog
       onOpenChange={open => {
@@ -86,7 +91,18 @@ export default function ResponsesDialog({
         ) : (
           <>
             <DialogHeader className="space-y-4">
-              <DialogTitle>{data.length} Responses</DialogTitle>
+              <div className="flex items-center justify-between">
+                <DialogTitle>{data.length} Responses</DialogTitle>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleDownloadCsv}
+                >
+                  <DownloadIcon className="mr-2 h-4 w-4" />
+                  Download CSV
+                </Button>
+              </div>
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-4">
                   <Button
