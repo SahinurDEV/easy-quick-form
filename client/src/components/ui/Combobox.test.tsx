@@ -59,6 +59,25 @@ describe('Combobox search', () => {
     expect(labels()).toEqual(expected);
   });
 
+  // the same vowel sign or letter can be one code point or two
+  it.each([
+    ['ভ\u09CBলা', 'ভ\u09C7\u09BEলা'],
+    ['ভ\u09C7\u09BEলা', 'ভ\u09CBলা'],
+    ['রা\u09DF', 'রা\u09AF\u09BC'],
+    ['রা\u09AF\u09BC', 'রা\u09DF'],
+    // half typed: the first part of a two part vowel sign
+    ['ভ\u09CBলা', 'ভ\u09C7'],
+  ])('matches Bangla typed another way (%#)', async (label, query) => {
+    options.push({ label, value: '5e0c7b19-4d2a-4c83-a1f6-8b3e9d2c4a50' });
+    try {
+      const { user } = await open();
+      await user.type(search(), query);
+      expect(labels()).toEqual([label]);
+    } finally {
+      options.pop();
+    }
+  });
+
   it('shows every option in order again when the search is cleared', async () => {
     const { user } = await open();
     await user.type(search(), 'বরি');

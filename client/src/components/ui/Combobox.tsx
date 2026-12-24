@@ -17,7 +17,8 @@ import {
 } from '@/components/ui/Popover';
 import type { ControllerRenderProps, FieldValues } from 'react-hook-form';
 
-const fold = (text: string) => text.toLowerCase().trim();
+// Lower-cased and decomposed, so "ো" matches however the keyboard typed it.
+const fold = (text: string) => text.normalize('NFD').toLowerCase().trim();
 
 interface Props {
   field?: ControllerRenderProps<FieldValues, string>;
