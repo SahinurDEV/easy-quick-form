@@ -10,6 +10,8 @@ All notable changes to this project are documented here. The format follows
 
 - Server: `findOneAndUpdate` / `findByIdAndUpdate` use `returnDocument: 'after'` instead of
   the deprecated `new: true`, so the Mongoose deprecation warning is gone (#103).
+- Client: the combobox search matches option labels, so typing an option's text finds it
+  (it used to search the hidden option ids).
 
 ## [1.0.0] - 2026-11-18
 
