@@ -199,6 +199,33 @@ size and how many files (1-5) one response may carry.
 - **Clean-up.** Deleting a form or an account deletes its files. Files that were
   uploaded but never submitted are removed after `UPLOAD_ORPHAN_HOURS` (default 24).
 
+### Spam protection and response limits
+
+Public forms need no account to answer, so every form is protected, and each form has a
+**Limits & protection** entry in its row menu on _My Forms_:
+
+- **Rate limit.** One IP address can submit 100 responses per 10 minutes, over all
+  forms (`SUBMIT_RATE_LIMIT` changes the number). That leaves room for a classroom or
+  an office behind one address answering at the same time, and holds a script to one
+  response every 6 seconds on average. Behind a reverse proxy set `TRUST_PROXY=1`, or
+  every visitor shares the proxy's address.
+- **Honeypot.** The form page has a field that people cannot see, reach with the
+  keyboard or hear in a screen reader, and it reports how long the form was on screen.
+  A submission with that field filled in, or sent less than a second after the form
+  appeared, gets the normal "submitted" answer but is not stored and triggers no
+  notification. This stops simple bots only; requests without the two fields (your own
+  API clients) are accepted as before.
+- **"I am human" check.** Optional [Cloudflare Turnstile](https://www.cloudflare.com/application-services/products/turnstile/),
+  switched on per form. It needs `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` on
+  the server (`server/.env`, or the root `.env` for Docker); without them the switch
+  is shown disabled. The server verifies every token with Cloudflare and refuses the
+  submission when the token is wrong or Cloudflare cannot be reached. Only the site
+  key is ever sent to browsers.
+- **Limits.** Close the form after a number of responses, at a date and time, or
+  both, and write the message visitors see instead of the questions once it is
+  closed (also used when you switch the form off). The response limit is exact, even
+  when many people submit at the same moment. A closed form refuses file uploads too.
+
 ### Response notifications
 
 Each form has a **Notifications** entry in its row menu on _My Forms_:

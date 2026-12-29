@@ -13,6 +13,15 @@ import {
   isFileUploadElement,
 } from '../utils/fileUploadElements';
 import { isUploadId } from '../utils/uploadStorage';
+import logger from '../utils/logger';
+import { honeypotReason } from '../utils/honeypot';
+import { requiresTurnstile, verifyTurnstileToken } from '../utils/turnstile';
+import {
+  closedMessage,
+  getClosedReason,
+  releaseResponseSlot,
+  reserveResponseSlot,
+} from '../utils/formAvailability';
 
 export const getAllResponses = catchAsyncError(
   async (req: Request, res: Response, next: NextFunction) => {
@@ -88,6 +97,32 @@ const collectFileClaims = (
   });
 };
 
+/**
+ * What a stored response would look like, without storing it: the answer a
+ * bot gets must not differ from a real one.
+ */
+const lookalikeResponse = (
+  id: Types.ObjectId,
+  formId: Types.ObjectId,
+  entries: unknown[],
+) => {
+  const now = new Date();
+  try {
+    return {
+      ...new FormResponse({
+        _id: id,
+        form: formId,
+        response: entries as { elementType: string; question: string }[],
+      }).toJSON(),
+      createdAt: now,
+      updatedAt: now,
+      __v: 0,
+    };
+  } catch {
+    return { _id: id, form: formId, response: [], createdAt: now, __v: 0 };
+  }
+};
+
 export const createResponse = catchAsyncError(
   async (req: Request, res: Response, next: NextFunction) => {
     const { response } = req.body;
@@ -97,14 +132,59 @@ export const createResponse = catchAsyncError(
 
     const form = await Form.findById(req.params.id).select(NOTIFICATION_FIELDS);
     if (!form) return next(new AppError('No form found with that ID', 404));
-    if (!form.isActive)
-      return next(
-        new AppError('The form is no longer accepting submissions', 400),
-      );
+    if ((await getClosedReason(form)) !== null)
+      return next(new AppError(closedMessage(form), 400));
 
     const entries: unknown[] = Array.isArray(response) ? response : [response];
-    const claims = collectFileClaims(entries, form.elements);
     const responseId = new Types.ObjectId();
+
+    // A bot that fills the hidden field, or submits faster than a person can,
+    // is told that all went well. Nothing is stored and nobody is notified.
+    const trap = honeypotReason(req.body);
+    if (trap) {
+      logger.info(
+        { formId: form._id.toString(), reason: trap, ip: req.ip },
+        'Submission dropped by the honeypot',
+      );
+      res.status(201).json({
+        status: 'success',
+        data: { response: lookalikeResponse(responseId, form._id, entries) },
+      });
+      return;
+    }
+
+    const claims = collectFileClaims(entries, form.elements);
+
+    if (requiresTurnstile(form)) {
+      const outcome = await verifyTurnstileToken(
+        req.body.turnstileToken,
+        req.ip,
+      );
+      if (outcome === 'invalid')
+        return next(
+          new AppError(
+            'The "I am human" check was not completed. Please try it again.',
+            400,
+            { turnstileToken: ['The verification failed or has expired'] },
+          ),
+        );
+      if (outcome === 'unavailable')
+        return next(
+          new AppError(
+            'The "I am human" check could not be confirmed right now. Your answers were not sent. Please try again in a moment.',
+            503,
+          ),
+        );
+    }
+
+    // From here on the response counts against the form's limit. The slot is
+    // given back if the response is not stored after all.
+    if (!(await reserveResponseSlot(form)))
+      return next(new AppError(closedMessage(form), 400));
+    const releaseSlot = () =>
+      releaseResponseSlot(form._id).catch(err =>
+        logger.error({ err }, 'Could not release a response slot'),
+      );
 
     const releaseFiles = () =>
       FormUpload.updateMany({ response: responseId }, { response: null });
@@ -113,41 +193,37 @@ export const createResponse = catchAsyncError(
     // this form and this question, and that no other response has taken,
     // match; the stored answer is then rebuilt from the server's own records,
     // so nothing the client says about a file is kept.
-    for (const { entry, elementId, fileIds } of claims) {
-      const { modifiedCount } = await FormUpload.updateMany(
-        {
-          _id: { $in: fileIds },
-          form: form._id,
-          elementId,
-          response: null,
-        },
-        { response: responseId },
-      );
-      if (modifiedCount !== fileIds.length) {
-        await releaseFiles();
-        return next(
-          new AppError(
-            'One or more attached files are no longer available. Please upload them again.',
-            400,
-          ),
-        );
-      }
-
-      const uploads = await FormUpload.find({ _id: { $in: fileIds } }).lean();
-      const byId = new Map(uploads.map(upload => [upload._id, upload]));
-      entry.answer = fileIds.map((id): UploadedFileAnswer => {
-        const upload = byId.get(id)!;
-        return {
-          id,
-          name: upload.originalName,
-          size: upload.size,
-          type: upload.mimeType,
-        };
-      });
-    }
-
     let newResponse;
     try {
+      for (const { entry, elementId, fileIds } of claims) {
+        const { modifiedCount } = await FormUpload.updateMany(
+          {
+            _id: { $in: fileIds },
+            form: form._id,
+            elementId,
+            response: null,
+          },
+          { response: responseId },
+        );
+        if (modifiedCount !== fileIds.length)
+          throw new AppError(
+            'One or more attached files are no longer available. Please upload them again.',
+            400,
+          );
+
+        const uploads = await FormUpload.find({ _id: { $in: fileIds } }).lean();
+        const byId = new Map(uploads.map(upload => [upload._id, upload]));
+        entry.answer = fileIds.map((id): UploadedFileAnswer => {
+          const upload = byId.get(id)!;
+          return {
+            id,
+            name: upload.originalName,
+            size: upload.size,
+            type: upload.mimeType,
+          };
+        });
+      }
+
       newResponse = await FormResponse.create({
         _id: responseId,
         form: req.params.id,
@@ -156,6 +232,7 @@ export const createResponse = catchAsyncError(
       });
     } catch (err) {
       if (claims.length > 0) await releaseFiles();
+      await releaseSlot();
       throw err;
     }
 
