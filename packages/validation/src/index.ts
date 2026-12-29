@@ -102,3 +102,29 @@ export const createFormSchema = z.object({
     })
     .min(1, 'Please provide at least one form element'),
 });
+
+const isHttpUrl = (value: string) => {
+  try {
+    const { protocol } = new URL(value);
+    return protocol === 'http:' || protocol === 'https:';
+  } catch {
+    return false;
+  }
+};
+
+// Per-form owner notifications. An empty (or null) webhookUrl removes the
+// webhook. The server additionally checks that the URL points to a public
+// address before saving it.
+export const formNotificationsSchema = z.object({
+  emailOnResponse: z.boolean().optional(),
+  webhookUrl: z
+    .string()
+    .trim()
+    .max(2048, 'The URL is too long')
+    .refine(
+      value => value === '' || isHttpUrl(value),
+      'Enter a valid URL starting with http:// or https://',
+    )
+    .nullable()
+    .optional(),
+});

@@ -11,6 +11,11 @@ All notable changes to this project are documented here. The format follows
 - Form templates: a "Start from template" picker on the Create Form page fills the
   builder with a contact form, feedback survey, event registration or simple quiz. It
   asks before replacing a form you have already started (#104).
+- Response notifications per form (My Forms → row menu → Notifications): an email to
+  the form owner for each new response (needs the new optional `SMTP_*` server
+  variables; off by default) and a webhook that receives the response as JSON, signed
+  with HMAC-SHA256 in `X-EQF-Signature`. Webhook URLs must resolve to a public
+  address. New endpoints under `/forms/{id}/notifications`.
 - Self-hosted continuous deployment in `deploy/`: production Compose overrides, nginx
   site, and a systemd timer that deploys each commit on `main` after CI passes, with a
   health check and automatic rollback. The live demo moved to https://eqf.sahinur.dev.
@@ -23,6 +28,8 @@ All notable changes to this project are documented here. The format follows
   The bubble and floating menus now use Floating UI instead of Tippy.js, Placeholder
   comes from `@tiptap/extensions` and Underline from the StarterKit. Tiptap majors are no
   longer on hold in Dependabot (#105).
+- Server: `PATCH /forms/{id}` now only accepts `name`, `elements` and `isActive`;
+  other fields in the body are ignored.
 
 ### Removed
 

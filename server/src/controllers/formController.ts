@@ -74,7 +74,12 @@ export const getAllForms = catchAsyncError(
 
     // Counting responses requires a lookup per form, so only do it before
     // pagination when the result is sorted by the count itself.
-    const pipeline: PipelineStage[] = [{ $match: query }];
+    // Aggregations bypass the schema's `select: false`, so drop the private
+    // notification settings (webhook secret) explicitly.
+    const pipeline: PipelineStage[] = [
+      { $match: query },
+      { $unset: 'notifications' },
+    ];
 
     if (sort && 'responseCount' in sort) {
       pipeline.push(...responseCountStages, { $sort: sort }, ...pagination);
@@ -157,8 +162,15 @@ export const createForm = catchAsyncError(
 
 export const updateForm = catchAsyncError(
   async (req: Request, res: Response, next: NextFunction) => {
-    // Owners can't reassign a form to another user.
-    const { user: _user, ...updates } = req.body;
+    // Only these fields can be edited here. In particular the owner can't be
+    // reassigned, and notification settings (webhook URL and secret) can only
+    // change through /forms/:id/notifications, where the URL is validated.
+    const { name, elements, isActive } = req.body ?? {};
+    const updates = Object.fromEntries(
+      Object.entries({ name, elements, isActive }).filter(
+        ([, value]) => value !== undefined,
+      ),
+    );
     const form = await Form.findOneAndUpdate(
       { _id: req.params.id, user: req.userId },
       updates,
