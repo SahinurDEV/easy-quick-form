@@ -122,3 +122,103 @@ describe('ResponsesDialog with attached files', () => {
     expect(createObjectURL).not.toHaveBeenCalled();
   });
 });
+
+describe('ResponsesDialog views', () => {
+  const tab = (name: string) => screen.getByRole('tab', { name });
+  const summary = {
+    total: 1,
+    firstResponseAt: responses[0].createdAt,
+    lastResponseAt: responses[0].createdAt,
+    timeZone: 'UTC',
+    perDay: [],
+    questions: [],
+    questionsTruncated: false,
+  };
+  const serve = () =>
+    request.mockImplementation(
+      (url: string, config?: { params?: { page?: number } }) =>
+        Promise.resolve({
+          data: {
+            data: url.endsWith('/summary')
+              ? { summary }
+              : config?.params?.page !== undefined
+                ? { responses, total: 1 }
+                : { responses },
+          },
+        }),
+    );
+
+  it('opens on the one-by-one view without loading the summary or the table', async () => {
+    await openDialog();
+
+    expect(tab('One by one')).toHaveAttribute('aria-selected', 'true');
+    expect(tab('Summary')).toHaveAttribute('aria-selected', 'false');
+    expect(tab('Table')).toHaveAttribute('aria-selected', 'false');
+    expect(screen.getByText('My CV.pdf')).toBeVisible();
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(request).toHaveBeenCalledWith('/forms/form-1/responses');
+  });
+
+  it('loads the summary when its tab is chosen', async () => {
+    await openDialog();
+    serve();
+
+    fireEvent.click(tab('Summary'));
+
+    expect(await screen.findByText('Responses per day')).toBeInTheDocument();
+    expect(tab('Summary')).toHaveAttribute('aria-selected', 'true');
+    expect(request).toHaveBeenCalledWith(
+      '/forms/form-1/responses/summary',
+      expect.objectContaining({ params: expect.any(Object) }),
+    );
+    expect(screen.getByRole('tabpanel')).toHaveAttribute(
+      'aria-labelledby',
+      'responses-tab-summary',
+    );
+    // The CSV download stays available in every view.
+    expect(
+      screen.getByRole('button', { name: 'Download CSV' }),
+    ).toBeInTheDocument();
+  });
+
+  it('loads a page of the table when its tab is chosen', async () => {
+    await openDialog();
+    serve();
+
+    fireEvent.click(tab('Table'));
+
+    expect(await screen.findByRole('table')).toBeInTheDocument();
+    expect(request).toHaveBeenCalledWith('/forms/form-1/responses', {
+      params: { page: 0, pageSize: 20 },
+    });
+    expect(
+      screen.getByRole('columnheader', { name: 'Your CV' }),
+    ).toBeInTheDocument();
+  });
+
+  it('moves between the tabs with the arrow keys', async () => {
+    await openDialog();
+    serve();
+
+    fireEvent.keyDown(tab('One by one'), { key: 'ArrowRight' });
+    expect(tab('Summary')).toHaveAttribute('aria-selected', 'true');
+    expect(tab('Summary')).toHaveFocus();
+    expect(tab('One by one')).toHaveAttribute('tabindex', '-1');
+
+    fireEvent.keyDown(tab('Summary'), { key: 'ArrowLeft' });
+    fireEvent.keyDown(tab('One by one'), { key: 'ArrowLeft' });
+    expect(tab('Table')).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('comes back to the response it was showing', async () => {
+    await openDialog();
+    serve();
+
+    fireEvent.click(tab('Summary'));
+    await screen.findByText('Responses per day');
+    fireEvent.click(tab('One by one'));
+
+    expect(screen.getByText('My CV.pdf')).toBeVisible();
+    expect(screen.queryByText('Responses per day')).not.toBeInTheDocument();
+  });
+});

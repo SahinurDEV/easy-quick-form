@@ -11,6 +11,7 @@ import verifyJWT from '../middleware/verifyJWT';
 import {
   createResponse,
   getAllResponses,
+  getResponseSummary,
 } from '../controllers/formResponseController';
 
 import {
@@ -53,6 +54,9 @@ router
   .get(verifyJWT, getAllResponses)
   // Public: anyone with the link can answer, so it is rate limited per IP.
   .post(submitLimiter, createResponse);
+
+// Owner only: counts and statistics over all responses.
+router.get('/:id/responses/summary', verifyJWT, getResponseSummary);
 
 // Public, like submitting the form itself: rate limited, and the target is
 // checked before the body is read.

@@ -85,6 +85,121 @@ const openapiSpec = {
           },
         },
       },
+      ResponseSummary: {
+        type: 'object',
+        properties: {
+          total: { type: 'integer' },
+          firstResponseAt: {
+            type: 'string',
+            format: 'date-time',
+            nullable: true,
+          },
+          lastResponseAt: {
+            type: 'string',
+            format: 'date-time',
+            nullable: true,
+          },
+          timeZone: { type: 'string', example: 'UTC' },
+          perDay: {
+            type: 'array',
+            description:
+              'The last 30 days, oldest first, ending today; days without responses have count 0',
+            items: {
+              type: 'object',
+              properties: {
+                date: { type: 'string', example: '2026-12-29' },
+                count: { type: 'integer' },
+              },
+            },
+          },
+          questions: {
+            type: 'array',
+            description:
+              'Questions of the form in form order, then questions that were removed from it',
+            items: { $ref: '#/components/schemas/QuestionSummary' },
+          },
+          questionsTruncated: { type: 'boolean' },
+        },
+      },
+      QuestionSummary: {
+        type: 'object',
+        description:
+          'Which of options, numbers, dates, latest and files is present depends on `kind`.',
+        properties: {
+          key: { type: 'string' },
+          elementId: { type: 'string', nullable: true },
+          type: { type: 'string', example: 'multi-choice' },
+          kind: {
+            type: 'string',
+            enum: ['choice', 'number', 'date', 'text', 'files'],
+          },
+          question: { type: 'string', description: 'Plain text' },
+          inForm: {
+            type: 'boolean',
+            description: 'False when the question is no longer in the form',
+          },
+          answered: {
+            type: 'integer',
+            description: 'Responses that did not leave the question empty',
+          },
+          options: {
+            type: 'array',
+            description:
+              'kind "choice": the options of the form in form order (0 when never chosen), then other answers by count. Switches and checkboxes count as Yes and No.',
+            items: {
+              type: 'object',
+              properties: {
+                label: { type: 'string' },
+                count: { type: 'integer' },
+              },
+            },
+          },
+          moreOptions: {
+            type: 'integer',
+            description: 'Distinct answers that are not listed in options',
+          },
+          numbers: {
+            type: 'object',
+            nullable: true,
+            description: 'kind "number"; null when no answer is a number',
+            properties: {
+              count: { type: 'integer' },
+              min: { type: 'number' },
+              max: { type: 'number' },
+              average: { type: 'number' },
+              median: { type: 'number' },
+            },
+          },
+          dates: {
+            type: 'object',
+            nullable: true,
+            description: 'kind "date"; null when no answer is a date',
+            properties: {
+              earliest: { type: 'string', format: 'date-time' },
+              latest: { type: 'string', format: 'date-time' },
+            },
+          },
+          latest: {
+            type: 'array',
+            description: 'kind "text": the latest answers, newest first',
+            items: {
+              type: 'object',
+              properties: {
+                answer: { type: 'string', description: 'Plain text' },
+                submittedAt: { type: 'string', format: 'date-time' },
+              },
+            },
+          },
+          files: {
+            type: 'object',
+            description: 'kind "files"',
+            properties: {
+              count: { type: 'integer' },
+              responses: { type: 'integer' },
+            },
+          },
+        },
+      },
       SubmissionSettings: {
         type: 'object',
         properties: {
@@ -358,7 +473,9 @@ const openapiSpec = {
     '/forms/{id}/responses': {
       get: {
         tags: ['Form Responses'],
-        summary: 'List responses for a form',
+        summary: 'List responses for a form (owner only)',
+        description:
+          'Without `page`, every response of the form is returned (`data.responses`). With `page`, one page is returned, newest first, together with `data.total`, `data.page` and `data.pageSize`.',
         security: [{ bearerAuth: [] }],
         parameters: [
           {
@@ -367,8 +484,23 @@ const openapiSpec = {
             required: true,
             schema: { type: 'string' },
           },
+          {
+            name: 'page',
+            in: 'query',
+            description: 'Zero-based page number; turns pagination on',
+            schema: { type: 'integer', minimum: 0 },
+          },
+          {
+            name: 'pageSize',
+            in: 'query',
+            schema: { type: 'integer', minimum: 1, maximum: 100, default: 20 },
+          },
         ],
-        responses: { 200: { description: 'OK' } },
+        responses: {
+          200: { description: 'OK' },
+          400: { description: 'Invalid page or pageSize' },
+          404: { description: 'Not found, or not your form' },
+        },
       },
       post: {
         tags: ['Form Responses'],
@@ -511,6 +643,55 @@ const openapiSpec = {
             },
           },
           400: { description: 'Validation failed (see errors)' },
+          404: { description: 'Not found, or not your form' },
+        },
+      },
+    },
+    '/forms/{id}/responses/summary': {
+      get: {
+        tags: ['Form Responses'],
+        summary: 'Summary of all responses of a form (owner only)',
+        description:
+          'Computed in the database, so it stays small however many responses there are. Answers are grouped by element id, so a question keeps its numbers when its wording changes; answers stored without an element id are matched to the current question with the same type and wording, or else grouped by type and wording. At most 100 questions, 50 options per choice question and the 5 latest text answers (300 characters each) are returned.',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          {
+            name: 'id',
+            in: 'path',
+            required: true,
+            schema: { type: 'string' },
+          },
+          {
+            name: 'tz',
+            in: 'query',
+            description:
+              'IANA time zone the days of `perDay` are counted in (default UTC)',
+            schema: { type: 'string', example: 'Asia/Dhaka' },
+          },
+        ],
+        responses: {
+          200: {
+            description: 'OK',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    status: { type: 'string', example: 'success' },
+                    data: {
+                      type: 'object',
+                      properties: {
+                        summary: {
+                          $ref: '#/components/schemas/ResponseSummary',
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          400: { description: 'Unknown time zone' },
           404: { description: 'Not found, or not your form' },
         },
       },
