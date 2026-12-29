@@ -29,6 +29,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <ThemeProvider>
       <GoogleOAuthProvider clientId={import.meta.env.VITE_GOOGLE_CLIENT_ID}>
+        {/* AuthProvider reads cookies, so it must sit inside CookiesProvider. */}
         <CookiesProvider>
           <AuthProvider>
             <QueryClientProvider client={queryClient}>

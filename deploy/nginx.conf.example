@@ -1,0 +1,27 @@
+# Host nginx site for Easy Quick Form. Copy to
+# /etc/nginx/sites-available/easy-quick-form, set server_name, link it into
+# sites-enabled, then get HTTPS with: certbot --nginx -d forms.example.com
+server {
+    listen 80;
+    server_name forms.example.com;
+    client_max_body_size 20M;
+
+    # API, Swagger docs (/api/docs) and uploads go to the server container.
+    location /api/ {
+        proxy_pass http://127.0.0.1:8010;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # Everything else is the static client (it handles its own routes).
+    location / {
+        proxy_pass http://127.0.0.1:8081;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}

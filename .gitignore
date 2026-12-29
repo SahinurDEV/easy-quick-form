@@ -27,6 +27,5 @@ pnpm-debug.log*
 !.vscode/extensions.json
 
 # Misc
-.vercel
 coverage
 server/public/api

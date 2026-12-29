@@ -1,0 +1,186 @@
+export interface ResponseEntry {
+  elementType: string;
+  question: string;
+  answer: unknown;
+}
+
+export interface FormResponse {
+  createdAt: string;
+  response: ResponseEntry[];
+}
+
+const SUBMITTED_AT_HEADER = 'Submitted At';
+const NUMERIC_PATTERN = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/;
+
+const fromCodePoint = (code: number) =>
+  Number.isFinite(code) && code >= 0 && code <= 0x10ffff
+    ? String.fromCodePoint(code)
+    : '';
+
+// Labels and rich-text answers are stored as HTML (see BubbleMenuEditor),
+// so strip the tags for a spreadsheet-friendly plain-text value.
+const htmlToText = (html: string) =>
+  html
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(?:p|div|li|ul|ol|h[1-6]|blockquote|pre)>/gi, '\n')
+    .replace(/<\/?[a-zA-Z][^>]*>/g, '')
+    .replace(/&#x([0-9a-f]+);/gi, (_match, hex: string) =>
+      fromCodePoint(parseInt(hex, 16)),
+    )
+    .replace(/&#(\d+);/g, (_match, dec: string) =>
+      fromCodePoint(parseInt(dec, 10)),
+    )
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&amp;/gi, '&');
+
+const questionToHeader = (question: string, elementType: string) => {
+  const text = htmlToText(question ?? '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return text || elementType || 'Question';
+};
+
+const richTextToText = (html: string) =>
+  htmlToText(html)
+    .replace(/[ \t]+$/gm, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+
+const formatDateValue = (value: unknown): string => {
+  if (value === null || value === undefined) return '';
+  if (value instanceof Date)
+    return Number.isNaN(value.getTime()) ? '' : value.toISOString();
+  return String(value);
+};
+
+const formatScalar = (value: unknown): string => {
+  if (value === null || value === undefined) return '';
+  if (value instanceof Date) return formatDateValue(value);
+  if (typeof value === 'object') return JSON.stringify(value);
+  return String(value);
+};
+
+// Mirrors how ResponsesDialog renders each answer type.
+const formatAnswer = (entry: ResponseEntry): string => {
+  const { elementType, answer } = entry;
+  if (answer === null || answer === undefined) return '';
+
+  if (
+    elementType === 'date-range' &&
+    typeof answer === 'object' &&
+    !Array.isArray(answer) &&
+    !(answer instanceof Date)
+  ) {
+    const range = answer as { from?: unknown; to?: unknown };
+    return [formatDateValue(range.from), formatDateValue(range.to)]
+      .filter(Boolean)
+      .join(' - ');
+  }
+  if (elementType === 'date') return formatDateValue(answer);
+  if (elementType === 'rich-text' && typeof answer === 'string')
+    return richTextToText(answer);
+  if (typeof answer === 'boolean') return answer ? 'Yes' : 'No';
+  if (Array.isArray(answer))
+    return answer.map(item => formatScalar(item)).join('; ');
+  if (typeof answer === 'object') return JSON.stringify(answer);
+  return String(answer);
+};
+
+export const escapeCsvField = (value: string): string => {
+  // Neutralise spreadsheet formula injection: a cell starting with
+  // =, +, - or @ would be executed as a formula by Excel/Sheets.
+  // Pure numbers (e.g. a "-5" number answer) are left untouched.
+  const safeValue =
+    /^[=+\-@]/.test(value) && !NUMERIC_PATTERN.test(value.trim())
+      ? `'${value}`
+      : value;
+  return /[",\r\n]/.test(safeValue)
+    ? `"${safeValue.replace(/"/g, '""')}"`
+    : safeValue;
+};
+
+interface Column {
+  id: string;
+  header: string;
+}
+
+/**
+ * Builds an RFC 4180 CSV string from the responses returned by
+ * `GET /forms/:id/responses`: one column per form element (in the
+ * order questions first appear, with a "Submitted At" column last)
+ * and one row per response. Fields containing commas, quotes or
+ * newlines are quoted, and embedded quotes are doubled.
+ */
+export function responsesToCsv(responses: FormResponse[]): string {
+  const columns: Column[] = [];
+  const columnsByKey = new Map<string, Column[]>();
+  const rows: { submittedAt: string; cells: Map<string, string> }[] = [];
+
+  for (const response of responses ?? []) {
+    const cells = new Map<string, string>();
+    const occurrenceByKey = new Map<string, number>();
+    const entries = Array.isArray(response.response) ? response.response : [];
+
+    for (const entry of entries) {
+      const header = questionToHeader(entry.question, entry.elementType);
+      const key = `${entry.elementType ?? ''}|${header}`;
+      // The same question can occur twice in one form; the n-th
+      // occurrence in a response maps to the n-th column for that key.
+      const occurrence = occurrenceByKey.get(key) ?? 0;
+      occurrenceByKey.set(key, occurrence + 1);
+
+      let columnsForKey = columnsByKey.get(key);
+      if (!columnsForKey) {
+        columnsForKey = [];
+        columnsByKey.set(key, columnsForKey);
+      }
+      let column = columnsForKey[occurrence];
+      if (!column) {
+        column = { id: `${key}#${occurrence}`, header };
+        columnsForKey.push(column);
+        columns.push(column);
+      }
+      cells.set(column.id, formatAnswer(entry));
+    }
+
+    rows.push({
+      submittedAt: response.createdAt ? String(response.createdAt) : '',
+      cells,
+    });
+  }
+
+  const lines = [
+    [...columns.map(column => column.header), SUBMITTED_AT_HEADER]
+      .map(escapeCsvField)
+      .join(','),
+    ...rows.map(row =>
+      [
+        ...columns.map(column => row.cells.get(column.id) ?? ''),
+        row.submittedAt,
+      ]
+        .map(escapeCsvField)
+        .join(','),
+    ),
+  ];
+
+  return lines.join('\r\n');
+}
+
+export function downloadCsv(csv: string, filename: string): void {
+  // The BOM makes Excel detect the file as UTF-8.
+  const blob = new Blob([`\uFEFF${csv}`], {
+    type: 'text/csv;charset=utf-8',
+  });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}

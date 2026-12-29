@@ -1,6 +1,8 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import request from 'supertest';
+import { OAuth2Client } from 'google-auth-library';
 import app from '../app';
+import { env } from '../utils/env';
 import { createUser } from './helpers';
 
 describe('Auth API', () => {
@@ -35,6 +37,62 @@ describe('Auth API', () => {
         .post('/api/v1/auth/google')
         .send({ code: 'whatever' });
       expect(res.status).toBe(503);
+    });
+
+    describe('with Google OAuth configured', () => {
+      const prev = {
+        id: env.GOOGLE_CLIENT_ID,
+        secret: env.GOOGLE_CLIENT_SECRET,
+      };
+
+      const mockGoogle = (payload: Record<string, unknown>) => {
+        env.GOOGLE_CLIENT_ID = 'test-client-id';
+        env.GOOGLE_CLIENT_SECRET = 'test-client-secret';
+        vi.spyOn(OAuth2Client.prototype, 'getToken').mockResolvedValue({
+          tokens: { id_token: 'mock-id-token' },
+        } as never);
+        vi.spyOn(OAuth2Client.prototype, 'verifyIdToken').mockResolvedValue({
+          getPayload: () => payload,
+        } as never);
+      };
+
+      afterEach(() => {
+        vi.restoreAllMocks();
+        env.GOOGLE_CLIENT_ID = prev.id;
+        env.GOOGLE_CLIENT_SECRET = prev.secret;
+      });
+
+      it.each([
+        ['false', { email_verified: false }],
+        ['missing', {}],
+      ])(
+        'rejects an existing account when email_verified is %s',
+        async (_label, extra) => {
+          const { user } = await createUser('victim@example.com');
+          mockGoogle({ email: user.email, name: 'Attacker', ...extra });
+
+          const res = await request(app)
+            .post('/api/v1/auth/google')
+            .send({ code: 'mock-code' });
+
+          expect(res.status).toBe(401);
+          expect(res.body.accessToken).toBeUndefined();
+          expect(res.headers['set-cookie']).toBeUndefined();
+        },
+      );
+
+      it('signs in when Google has verified the email', async () => {
+        const { user } = await createUser('owner@example.com');
+        mockGoogle({ email: user.email, email_verified: true, name: 'Owner' });
+
+        const res = await request(app)
+          .post('/api/v1/auth/google')
+          .send({ code: 'mock-code' });
+
+        expect(res.status).toBe(200);
+        expect(res.body.accessToken).toBeDefined();
+        expect(res.body.data.user.email).toBe(user.email);
+      });
     });
   });
 
