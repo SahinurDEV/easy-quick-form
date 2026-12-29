@@ -160,6 +160,26 @@ describe('Response summary: access', () => {
 });
 
 describe('Response summary: totals', () => {
+  it('does not count submissions the honeypot dropped', async () => {
+    const send = (extra: Record<string, unknown>) =>
+      request(app)
+        .post(`/api/v1/forms/${formId}/responses`)
+        .send({ response: [entry('session', 'Morning')], ...extra });
+    expect((await send({ website: 'https://spam.example' })).status).toBe(201);
+    expect((await send({ website: '', elapsedMs: 10 })).status).toBe(201);
+    expect((await send({ website: '', elapsedMs: 5000 })).status).toBe(201);
+
+    const summary = await getSummary();
+    const page = await request(app)
+      .get(`/api/v1/forms/${formId}/responses?page=0`)
+      .set(auth(ownerToken));
+
+    expect(summary.total).toBe(1);
+    expect(summary.perDay.reduce((sum, day) => sum + day.count, 0)).toBe(1);
+    expect(question(summary, 'session')).toMatchObject({ answered: 1 });
+    expect(page.body.data.total).toBe(1);
+  });
+
   it('describes a form without responses', async () => {
     const summary = await getSummary();
 

@@ -28,6 +28,12 @@ import {
   storeUpload,
 } from '../controllers/formUploadController';
 import {
+  getProtectionConfig,
+  getSubmissionSettings,
+  updateSubmissionSettings,
+} from '../controllers/formSubmissionSettingsController';
+import {
+  submitLimiter,
   uploadLimiter,
   webhookActionLimiter,
 } from '../middleware/rateLimiters';
@@ -37,6 +43,7 @@ const router = Router();
 router.route('/').get(verifyJWT, getAllForms).post(verifyJWT, createForm);
 router.patch('/bulk-delete', verifyJWT, deleteForms);
 router.get('/upload-config', getUploadConfig);
+router.get('/protection-config', getProtectionConfig);
 router
   .route('/:id')
   .get(getForm)
@@ -45,7 +52,8 @@ router
 router
   .route('/:id/responses')
   .get(verifyJWT, getAllResponses)
-  .post(createResponse);
+  // Public: anyone with the link can answer, so it is rate limited per IP.
+  .post(submitLimiter, createResponse);
 
 // Owner only: counts and statistics over all responses.
 router.get('/:id/responses/summary', verifyJWT, getResponseSummary);
@@ -82,5 +90,11 @@ router.post(
   webhookActionLimiter,
   testWebhook,
 );
+
+// Owner only: spam protection and response limits of one form.
+router
+  .route('/:id/submission-settings')
+  .get(verifyJWT, getSubmissionSettings)
+  .patch(verifyJWT, updateSubmissionSettings);
 
 export default router;

@@ -45,6 +45,16 @@ export const uploadLimiter = createLimiter(
   'Too many uploads from this IP, please try again in a few minutes!',
 );
 
+// Submitting a public form needs no account, so it is limited per IP as well.
+// A whole classroom or office usually shares one address, so the limit has to
+// let 100 people answer within the same 10 minutes (SUBMIT_RATE_LIMIT changes
+// it); a script is still held to one response every 6 seconds on average.
+export const submitLimiter = createLimiter(
+  10 * 60 * 1000,
+  Number(env.SUBMIT_RATE_LIMIT) || 100,
+  'Too many responses from this network, please try again in a few minutes!',
+);
+
 // Saving a webhook URL resolves its host and "Send test" makes the server call
 // it, so keep both to a human pace: 20 per minute per IP.
 export const webhookActionLimiter = createLimiter(

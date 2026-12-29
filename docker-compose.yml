@@ -39,6 +39,11 @@ services:
       UPLOAD_MAX_FILE_MB: ${UPLOAD_MAX_FILE_MB:-}
       UPLOAD_TOTAL_LIMIT_MB: ${UPLOAD_TOTAL_LIMIT_MB:-}
       UPLOAD_ORPHAN_HOURS: ${UPLOAD_ORPHAN_HOURS:-}
+      # Optional: Cloudflare Turnstile for public forms and the per-IP limit on
+      # submissions (see server/.env.example).
+      TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
+      SUBMIT_RATE_LIMIT: ${SUBMIT_RATE_LIMIT:-}
     volumes:
       - uploads:/data/uploads
     ports:

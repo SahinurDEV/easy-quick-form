@@ -16,6 +16,18 @@ All notable changes to this project are documented here. The format follows
   the server: new owner-only `GET /forms/{id}/responses/summary`, and
   `GET /forms/{id}/responses` takes optional `page` and `pageSize`. The summary needs
   MongoDB 5.2 or newer.
+- **Spam protection and response limits** for public forms. Submissions are limited to
+  100 per 10 minutes per IP address (new optional `SUBMIT_RATE_LIMIT`); the form page
+  carries a hidden honeypot field and a time-to-submit check, and submissions that trip
+  them are answered like a success but not stored or announced; and each form can
+  require a Cloudflare Turnstile check when the new optional `TURNSTILE_SITE_KEY` and
+  `TURNSTILE_SECRET_KEY` are set on the server. Owners can close a form after a number
+  of responses or at a date and time and write their own "form closed" message (My
+  Forms → row menu → Limits & protection). The response limit is enforced atomically,
+  and closed forms refuse file uploads as well. New endpoints:
+  `GET /forms/protection-config` (public) and
+  `GET`/`PATCH /forms/{id}/submission-settings` (owner only). See "Spam protection and response
+  limits" in the README.
 - **File upload** form element: respondents can attach images, PDFs or documents (CVs,
   photos, receipts). The builder sets the allowed kinds, the largest file and how many
   files (1-5) a response may carry. Uploads are accepted from a fixed allow-list only
@@ -48,6 +60,11 @@ All notable changes to this project are documented here. The format follows
 - Server: responses are indexed by form and time (`{ form: 1, createdAt: 1 }`). The
   index is built when the server starts.
 - The responses dialog is wider, and the existing view is now its "One by one" tab.
+- A form that takes no responses (switched off, past its closing time or full) now
+  shows a "closed" notice instead of its questions, and `GET /forms/{id}` reports
+  `closed`, `closedMessage` and `turnstileRequired`. `POST /forms/{id}/responses`
+  answers 429 beyond the rate limit, and the public form now shows the server's reason
+  when a submission is refused.
 - Server: `PATCH /forms/{id}` rejects `elements` that are not a list, and saving a form
   validates the settings of its file upload elements.
 - Stored response entries now also carry the `elementId` the client sends.

@@ -83,6 +83,16 @@ defaults are 5 MB per file and 1 GB in total; to change them add `UPLOAD_MAX_FIL
 example allows request bodies up to 20 MB (`client_max_body_size`); raise it if you
 set a larger file limit.
 
+Spam protection of public forms needs nothing either: the hidden-field trap and the
+limit of 100 submissions per 10 minutes per address are always on (the limit relies on
+`TRUST_PROXY=1` and the `X-Forwarded-For` header of the nginx example to see the
+visitor's address; change it with `SUBMIT_RATE_LIMIT`). To let form owners add a
+Cloudflare Turnstile check, create a Turnstile widget for your domain in the Cloudflare
+dashboard, put its two keys in `.env` as `TURNSTILE_SITE_KEY` and
+`TURNSTILE_SECRET_KEY`, and run the `FORCE=1` command. The server container must be
+able to reach `challenges.cloudflare.com`; when it cannot, forms with the check on
+refuse submissions instead of letting them through.
+
 If you deploy a fork, also set `GITHUB_REPO=<owner>/<repo>` for the service (for
 example with `systemctl edit easy-quick-form-deploy.service`).
 

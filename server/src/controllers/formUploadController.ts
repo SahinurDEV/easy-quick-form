@@ -14,6 +14,7 @@ import Form from '../models/formModel';
 import FormUpload from '../models/formUploadModel';
 import User from '../models/userModel';
 import { env } from '../utils/env';
+import { closedMessage, getClosedReason } from '../utils/formAvailability';
 import { inspectUpload, sanitizeFileName } from '../utils/fileSniff';
 import {
   effectiveUploadSettings,
@@ -54,8 +55,8 @@ export const getUploadConfig = (_req: Request, res: Response) => {
 
 /**
  * Step 1 of a public upload, before a single byte of the body is read: the
- * target must be a file-upload element of an existing, active form whose
- * owner still has an account.
+ * target must be a file-upload element of an existing form that still takes
+ * responses and whose owner still has an account.
  */
 export const resolveUploadTarget = catchAsyncError(
   async (req: Request, res: Response, next: NextFunction) => {
@@ -63,13 +64,15 @@ export const resolveUploadTarget = catchAsyncError(
     if (!isObjectId(id) || !isValidObjectId(id))
       return next(new AppError('No form found with that ID', 404));
 
-    const form = await Form.findById(id).select('elements isActive user');
+    const form = await Form.findById(id).select(
+      'elements isActive user submission responseSlots',
+    );
     if (!form || !(await User.exists({ _id: form.user })))
       return next(new AppError('No form found with that ID', 404));
-    if (!form.isActive)
-      return next(
-        new AppError('The form is no longer accepting submissions', 400),
-      );
+    // A form that is switched off, past its closing time or full takes no
+    // files either: they could never be submitted.
+    if ((await getClosedReason(form)) !== null)
+      return next(new AppError(closedMessage(form), 400));
 
     const element = form.elements.find(
       el => isFileUploadElement(el) && el.id === elementId,

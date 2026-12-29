@@ -20,6 +20,7 @@ const openapiSpec = {
     { name: 'Form Responses' },
     { name: 'File Uploads' },
     { name: 'Form Notifications' },
+    { name: 'Form Limits & Protection' },
   ],
   components: {
     securitySchemes: {
@@ -199,6 +200,59 @@ const openapiSpec = {
           },
         },
       },
+      SubmissionSettings: {
+        type: 'object',
+        properties: {
+          turnstileEnabled: {
+            type: 'boolean',
+            description:
+              'Submissions need a Cloudflare Turnstile token (enforced only while the server has Turnstile keys)',
+          },
+          turnstileAvailable: {
+            type: 'boolean',
+            description: 'False when the server has no Turnstile keys',
+          },
+          maxResponses: {
+            type: 'integer',
+            minimum: 1,
+            maximum: 1000000,
+            nullable: true,
+            description: 'The form closes once it has this many responses',
+          },
+          closesAt: {
+            type: 'string',
+            format: 'date-time',
+            nullable: true,
+            description: 'The form closes at this moment',
+          },
+          closedMessage: {
+            type: 'string',
+            maxLength: 500,
+            nullable: true,
+            description: 'Shown to visitors while the form is closed',
+          },
+          defaultClosedMessage: { type: 'string' },
+          responseCount: { type: 'integer' },
+          closedReason: {
+            type: 'string',
+            enum: ['inactive', 'date', 'limit'],
+            nullable: true,
+            description: 'Why the form takes no responses right now',
+          },
+        },
+      },
+      SubmissionSettingsResponse: {
+        type: 'object',
+        properties: {
+          status: { type: 'string', example: 'success' },
+          data: {
+            type: 'object',
+            properties: {
+              settings: { $ref: '#/components/schemas/SubmissionSettings' },
+            },
+          },
+        },
+      },
       WebhookPayload: {
         type: 'object',
         description:
@@ -372,6 +426,8 @@ const openapiSpec = {
       get: {
         tags: ['Forms'],
         summary: 'Get a form by id',
+        description:
+          'Public. Besides the form itself the answer has `closed` (the form takes no responses right now: switched off, past its closing time or full), `closedMessage` (the text to show while closed, otherwise null) and `turnstileRequired` (a submission needs a Turnstile token). The limits themselves are only visible to the owner.',
         parameters: [
           {
             name: 'id',
@@ -450,7 +506,7 @@ const openapiSpec = {
         tags: ['Form Responses'],
         summary: 'Submit a response to a form',
         description:
-          'Body: `{ "response": [{ "elementId", "elementType", "question", "answer" }] }`. For a `file-upload` element `elementId` is required and `answer` is the list of ids returned by the upload endpoint (at most the number of files the element allows). The server replaces it with the stored file details.',
+          'Public, limited to 100 requests per 10 minutes per IP address (`SUBMIT_RATE_LIMIT`). Body: `{ "response": [{ "elementId", "elementType", "question", "answer" }] }`. For a `file-upload` element `elementId` is required and `answer` is the list of ids returned by the upload endpoint (at most the number of files the element allows). The server replaces it with the stored file details.\n\nOptional fields next to `response`: `turnstileToken` (required when the form has `turnstileRequired`; verified with Cloudflare), and the two spam traps the form page sends: `website` (a hidden field that must stay empty) and `elapsedMs` (milliseconds the form was on screen). A request with a filled `website` or an `elapsedMs` under 1000 gets the usual 201 answer, but nothing is stored and no notification is sent.',
         parameters: [
           {
             name: 'id',
@@ -459,7 +515,136 @@ const openapiSpec = {
             schema: { type: 'string' },
           },
         ],
-        responses: { 201: { description: 'Created' } },
+        responses: {
+          201: { description: 'Created' },
+          400: {
+            description:
+              "The form is closed (the message is the owner's closed message), the Turnstile token is missing or invalid, or the attached files are not valid",
+            content: errorContent,
+          },
+          404: { description: 'Not found' },
+          429: { description: 'Too many responses from this address' },
+          503: {
+            description:
+              'The Turnstile token could not be verified with Cloudflare; the response was not stored',
+            content: errorContent,
+          },
+        },
+      },
+    },
+    '/forms/protection-config': {
+      get: {
+        tags: ['Form Limits & Protection'],
+        summary: 'Spam protection of this server (for the public form page)',
+        description:
+          'Public. `turnstileSiteKey` is the Cloudflare Turnstile site key to render the widget with, or null when the server has no Turnstile keys. The secret key is never sent.',
+        responses: {
+          200: {
+            description: 'OK',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    status: { type: 'string', example: 'success' },
+                    data: {
+                      type: 'object',
+                      properties: {
+                        turnstileSiteKey: { type: 'string', nullable: true },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+    '/forms/{id}/submission-settings': {
+      get: {
+        tags: ['Form Limits & Protection'],
+        summary: 'Get the limits and spam protection of a form (owner only)',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          {
+            name: 'id',
+            in: 'path',
+            required: true,
+            schema: { type: 'string' },
+          },
+        ],
+        responses: {
+          200: {
+            description: 'OK',
+            content: {
+              'application/json': {
+                schema: {
+                  $ref: '#/components/schemas/SubmissionSettingsResponse',
+                },
+              },
+            },
+          },
+          404: { description: 'Not found, or not your form' },
+        },
+      },
+      patch: {
+        tags: ['Form Limits & Protection'],
+        summary: 'Change the limits and spam protection of a form (owner only)',
+        description:
+          'Only the fields that are sent change. null removes a limit; an empty or null closedMessage brings back the default text. turnstileEnabled can only be turned on when the server has Turnstile keys. The response limit is exact: a slot is taken atomically before a response is stored, so concurrent submissions cannot exceed it.',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          {
+            name: 'id',
+            in: 'path',
+            required: true,
+            schema: { type: 'string' },
+          },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  turnstileEnabled: { type: 'boolean' },
+                  maxResponses: {
+                    type: 'integer',
+                    minimum: 1,
+                    maximum: 1000000,
+                    nullable: true,
+                  },
+                  closesAt: {
+                    type: 'string',
+                    format: 'date-time',
+                    nullable: true,
+                  },
+                  closedMessage: {
+                    type: 'string',
+                    maxLength: 500,
+                    nullable: true,
+                  },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: {
+            description: 'OK',
+            content: {
+              'application/json': {
+                schema: {
+                  $ref: '#/components/schemas/SubmissionSettingsResponse',
+                },
+              },
+            },
+          },
+          400: { description: 'Validation failed (see errors)' },
+          404: { description: 'Not found, or not your form' },
+        },
       },
     },
     '/forms/{id}/responses/summary': {

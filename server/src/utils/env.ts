@@ -72,6 +72,18 @@ const envSchema = z.object({
     emptyToUndefined,
     z.coerce.number().min(1).max(720).default(24),
   ),
+
+  // Cloudflare Turnstile for public forms. Owners can require the challenge
+  // per form only when both keys are set; the secret never leaves the server.
+  TURNSTILE_SITE_KEY: optionalString,
+  TURNSTILE_SECRET_KEY: optionalString,
+
+  // How many responses one IP address may submit per 10 minutes (all forms
+  // together).
+  SUBMIT_RATE_LIMIT: z.preprocess(
+    emptyToUndefined,
+    z.coerce.number().int().min(1).max(100000).default(100),
+  ),
 });
 
 const parsed = envSchema.safeParse(process.env);

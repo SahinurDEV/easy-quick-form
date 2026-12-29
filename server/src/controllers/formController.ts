@@ -3,11 +3,13 @@ import { Types, type PipelineStage } from 'mongoose';
 import { createFormSchema } from '@form-builder/validation';
 import type { FormElementsType } from '@form-builder/validation/types';
 import catchAsyncError from '../utils/catchAsyncError';
-import Form from '../models/formModel';
+import Form, { PRIVATE_FORM_FIELDS } from '../models/formModel';
 import FormResponse from '../models/formResponseModel';
 import AppError from '../utils/appError';
 import { prepareFormElements } from '../utils/fileUploadElements';
 import { deleteUploadsForForms } from '../utils/uploadStorage';
+import { closedMessage, getClosedReason } from '../utils/formAvailability';
+import { requiresTurnstile } from '../utils/turnstile';
 
 const SORTABLE_FIELDS = new Set([
   'name',
@@ -76,11 +78,11 @@ export const getAllForms = catchAsyncError(
 
     // Counting responses requires a lookup per form, so only do it before
     // pagination when the result is sorted by the count itself.
-    // Aggregations bypass the schema's `select: false`, so drop the private
-    // notification settings (webhook secret) explicitly.
+    // Aggregations bypass the schema's `select: false` and `toJSON`, so drop
+    // the private fields (webhook secret, limits) explicitly.
     const pipeline: PipelineStage[] = [
       { $match: query },
-      { $unset: 'notifications' },
+      { $unset: PRIVATE_FORM_FIELDS },
     ];
 
     if (sort && 'responseCount' in sort) {
@@ -127,10 +129,19 @@ export const getForm = catchAsyncError(
     const form = await Form.findById(req.params.id);
     if (!form) return next(new AppError('No form found with that ID', 404));
 
+    // Anyone with the link can read a form, so visitors are told whether it
+    // still takes responses, never the limits themselves.
+    const closed = (await getClosedReason(form)) !== null;
+
     res.status(200).json({
       status: 'success',
       data: {
-        form,
+        form: {
+          ...form.toJSON(),
+          closed,
+          closedMessage: closed ? closedMessage(form) : null,
+          turnstileRequired: requiresTurnstile(form),
+        },
       },
     });
   },
@@ -153,6 +164,7 @@ export const createForm = catchAsyncError(
       // settings of file upload elements are checked and capped here.
       elements: prepareFormElements(elements) as FormElementsType[],
       user: req.userId,
+      responseSlots: 0,
     });
 
     res.status(201).json({
