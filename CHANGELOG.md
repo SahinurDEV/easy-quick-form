@@ -17,6 +17,13 @@ All notable changes to this project are documented here. The format follows
 - Welcome message for first-time contributors, CODEOWNERS, and a Discussions link in
   the issue chooser.
 
+### Changed
+
+- Client: Tiptap 2 → 3 (`@tiptap/*` 3.35) for the rich-text element and the label editor.
+  The bubble and floating menus now use Floating UI instead of Tippy.js, Placeholder
+  comes from `@tiptap/extensions` and Underline from the StarterKit. Tiptap majors are no
+  longer on hold in Dependabot (#105).
+
 ### Removed
 
 - Vercel deployment (`vercel.json` files, the serverless entry `server/api/index.js`,

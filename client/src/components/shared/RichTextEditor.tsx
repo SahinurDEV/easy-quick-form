@@ -1,7 +1,6 @@
 import { type Editor, EditorContent, useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
-import Underline from '@tiptap/extension-underline';
-import Placeholder from '@tiptap/extension-placeholder';
+import { Placeholder } from '@tiptap/extensions';
 import Typography from '@tiptap/extension-typography';
 import {
   BoldIcon,
@@ -66,8 +65,10 @@ const extensions = [
         class: 'my-6 rounded-full',
       },
     },
+    // New in the Tiptap 3 StarterKit. Kept off so the saved HTML stays the same.
+    link: false,
+    trailingNode: false,
   }),
-  Underline,
   Placeholder.configure({ placeholder: 'Write something …' }),
   Typography,
 ];
@@ -296,6 +297,8 @@ export default function RichTextEditor({ field }: EditorProps) {
 
   const editor = useEditor({
     extensions,
+    // The toolbar reads the editor state while rendering.
+    shouldRerenderOnTransaction: true,
     editorProps: {
       attributes: {
         class:

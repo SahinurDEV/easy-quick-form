@@ -1,14 +1,8 @@
 import { useState } from 'react';
-import {
-  BubbleMenu,
-  type Editor,
-  EditorContent,
-  useEditor,
-  FloatingMenu,
-} from '@tiptap/react';
+import { type Editor, EditorContent, useEditor } from '@tiptap/react';
+import { BubbleMenu, FloatingMenu } from '@tiptap/react/menus';
 import Typography from '@tiptap/extension-typography';
-import Underline from '@tiptap/extension-underline';
-import Placeholder from '@tiptap/extension-placeholder';
+import { Placeholder } from '@tiptap/extensions';
 import StarterKit from '@tiptap/starter-kit';
 import {
   BoldIcon,
@@ -125,6 +119,9 @@ export default function BubbleMenuEditor({
         horizontalRule: false,
         blockquote: false,
         listItem: false,
+        listKeymap: false,
+        link: false,
+        trailingNode: false,
         dropcursor: false,
         gapcursor: false,
         code: {
@@ -138,7 +135,6 @@ export default function BubbleMenuEditor({
           },
         },
       }),
-      Underline,
       Placeholder.configure({ placeholder }),
       Typography,
     ],
@@ -148,6 +144,8 @@ export default function BubbleMenuEditor({
       },
     },
     editable: !readOnly,
+    // The menu buttons read the editor state while rendering.
+    shouldRerenderOnTransaction: true,
     onFocus: ({ editor, event }) => {
       if ('sourceCapabilities' in event && event.sourceCapabilities)
         editor.commands.selectAll();
@@ -164,11 +162,11 @@ export default function BubbleMenuEditor({
 
   return (
     <>
-      <BubbleMenu editor={editor}>
+      <BubbleMenu editor={editor} className="z-50">
         <Menu editor={editor} />
       </BubbleMenu>
 
-      <FloatingMenu editor={editor}>
+      <FloatingMenu editor={editor} className="z-50">
         <Menu editor={editor} />
       </FloatingMenu>
 
