@@ -8,6 +8,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Form templates: a "Start from template" picker on the Create Form page fills the
+  builder with a contact form, feedback survey, event registration or simple quiz. It
+  asks before replacing a form you have already started (#104).
 - Self-hosted continuous deployment in `deploy/`: production Compose overrides, nginx
   site, and a systemd timer that deploys each commit on `main` after CI passes, with a
   health check and automatic rollback. The live demo moved to https://eqf.sahinur.dev.
