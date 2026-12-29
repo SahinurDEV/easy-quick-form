@@ -14,6 +14,13 @@ import Input from '@/components/ui/Input';
 import { Label } from '@/components/ui/Label';
 import { Textarea } from '@/components/ui/Textarea';
 import { embedSnippet, formLink } from '../../utils/embed';
+import { useT, type AppKey } from '../../i18n';
+
+const code = (text: string) => (
+  <code key={text} className="font-mono text-xs">
+    {text}
+  </code>
+);
 
 interface Props {
   children: React.ReactNode;
@@ -23,16 +30,17 @@ interface Props {
 
 export default function EmbedDialog({ children, formId, closeHandler }: Props) {
   const [open, setOpen] = useState(false);
+  const { t, rich } = useT();
 
   const link = formLink(window.location.origin, formId);
   const snippet = embedSnippet(window.location.origin, formId);
 
-  const copy = async (text: string, what: string) => {
+  const copy = async (text: string, done: AppKey, failed: AppKey) => {
     try {
       await navigator.clipboard.writeText(text);
-      toast.success(`${what} copied to clipboard`);
+      toast.success(t(done));
     } catch {
-      toast.error(`Error copying the ${what.toLowerCase()}`);
+      toast.error(t(failed));
     }
   };
 
@@ -47,15 +55,13 @@ export default function EmbedDialog({ children, formId, closeHandler }: Props) {
       <DialogTrigger asChild>{children}</DialogTrigger>
       <DialogContent className="max-h-[90vh] overflow-y-auto bg-background text-foreground">
         <DialogHeader>
-          <DialogTitle>Embed this form</DialogTitle>
-          <DialogDescription>
-            Show the form inside a page of your own site, or share its link.
-          </DialogDescription>
+          <DialogTitle>{t('embed.title')}</DialogTitle>
+          <DialogDescription>{t('embed.description')}</DialogDescription>
         </DialogHeader>
         <div className="space-y-6">
           <section className="space-y-2 rounded-lg border border-border bg-card p-4 text-card-foreground">
             <Label htmlFor="embed-code" className="text-sm font-medium">
-              Embed code
+              {t('embed.code')}
             </Label>
             <Textarea
               id="embed-code"
@@ -69,23 +75,28 @@ export default function EmbedDialog({ children, formId, closeHandler }: Props) {
               onFocus={e => e.currentTarget.select()}
             />
             <p id="embed-code-help" className="text-sm text-muted-foreground">
-              Paste it into the HTML of your page where the form should appear.
-              The short script keeps the frame as tall as the form; without it
-              the form still works, at a fixed height. For a dark page, add{' '}
-              <code className="font-mono text-xs">&amp;theme=dark</code> after{' '}
-              <code className="font-mono text-xs">embed=1</code>;{' '}
-              <code className="font-mono text-xs">&amp;theme=auto</code> follows
-              the visitor’s device.
+              {rich('embed.help', {
+                dark: code('&theme=dark'),
+                embed: code('embed=1'),
+                auto: code('&theme=auto'),
+                lang: code('&lang=bn'),
+                langEn: code('&lang=en'),
+              })}
             </p>
             <div className="flex justify-end">
-              <Button type="button" onClick={() => copy(snippet, 'Embed code')}>
-                Copy code
+              <Button
+                type="button"
+                onClick={() =>
+                  copy(snippet, 'embed.codeCopied', 'embed.codeCopyError')
+                }
+              >
+                {t('embed.copyCode')}
               </Button>
             </div>
           </section>
           <section className="space-y-2 rounded-lg border border-border bg-card p-4 text-card-foreground">
             <Label htmlFor="embed-link" className="text-sm font-medium">
-              Direct link
+              {t('embed.link')}
             </Label>
             <div className="flex gap-2">
               <Input
@@ -98,9 +109,11 @@ export default function EmbedDialog({ children, formId, closeHandler }: Props) {
                 type="button"
                 variant="outline"
                 className="shrink-0"
-                onClick={() => copy(link, 'Form link')}
+                onClick={() =>
+                  copy(link, 'actions.linkCopied', 'actions.linkCopyError')
+                }
               >
-                Copy link
+                {t('embed.copyLink')}
               </Button>
             </div>
           </section>

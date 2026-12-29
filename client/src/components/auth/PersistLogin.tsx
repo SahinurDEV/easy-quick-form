@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from 'react';
 import useRefreshToken from '../../hooks/useRefreshToken';
 import { initialAuthState, useAuth } from '../../contexts/AuthContext';
 import LoadingSvg from '../../assets/loading.svg';
+import { useT } from '../../i18n';
 
 export default function PersistLogin() {
   const refresh = useRefreshToken();
@@ -15,6 +16,7 @@ export default function PersistLogin() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const initialized = useRef(false);
+  const { t } = useT();
 
   useEffect(() => {
     let isMounted = true;
@@ -50,7 +52,11 @@ export default function PersistLogin() {
   return !persist ? (
     <Outlet />
   ) : isLoading && !auth?.accessToken ? (
-    <img src={LoadingSvg} alt="Loading Spinner" className="mx-auto mt-8 h-20" />
+    <img
+      src={LoadingSvg}
+      alt={t('common.loading')}
+      className="mx-auto mt-8 h-20"
+    />
   ) : (
     <Outlet />
   );

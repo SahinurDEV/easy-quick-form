@@ -395,6 +395,7 @@ describe('Submission settings: access and validation', () => {
       defaultThankYouMessage: 'Your response has been recorded.',
       redirectUrl: null,
       allowAnotherResponse: true,
+      language: 'auto',
       responseCount: 0,
       closedReason: null,
     });

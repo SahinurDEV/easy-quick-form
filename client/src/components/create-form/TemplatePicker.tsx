@@ -17,6 +17,7 @@ import {
   createTemplateElements,
   formTemplates,
 } from '../../utils/formTemplates';
+import { useT } from '../../i18n';
 
 interface Props {
   onApply?: (template: FormTemplate) => void;
@@ -24,6 +25,7 @@ interface Props {
 
 export default function TemplatePicker({ onApply }: Props) {
   const [open, setOpen] = useState(false);
+  const { t } = useT();
   // Template waiting for the user to confirm replacing the current form.
   const [pendingTemplate, setPendingTemplate] = useState<FormTemplate | null>(
     null,
@@ -54,19 +56,19 @@ export default function TemplatePicker({ onApply }: Props) {
       <DialogTrigger asChild>
         <Button type="button" variant="outline" className="gap-2">
           <LayoutTemplateIcon className="h-[18px] w-[18px]" />
-          <span>Start from template</span>
+          <span>{t('templates.button')}</span>
         </Button>
       </DialogTrigger>
       <DialogContent className="max-w-2xl">
         {pendingTemplate ? (
           <>
             <DialogHeader>
-              <DialogTitle>Replace the current form?</DialogTitle>
+              <DialogTitle>{t('templates.replaceTitle')}</DialogTitle>
               <DialogDescription>
-                Your form already has {elementCount}{' '}
-                {elementCount === 1 ? 'element' : 'elements'}. Using the &quot;
-                {pendingTemplate.name}&quot; template will remove{' '}
-                {elementCount === 1 ? 'it' : 'them'} and start over.
+                {t('templates.replaceDescription', {
+                  count: elementCount,
+                  name: pendingTemplate.name,
+                })}
               </DialogDescription>
             </DialogHeader>
             <DialogFooter className="gap-2 sm:space-x-0">
@@ -75,24 +77,23 @@ export default function TemplatePicker({ onApply }: Props) {
                 variant="outline"
                 onClick={() => setPendingTemplate(null)}
               >
-                Back
+                {t('common.back')}
               </Button>
               <Button
                 type="button"
                 variant="destructive"
                 onClick={() => applyTemplate(pendingTemplate)}
               >
-                Yes, replace form
+                {t('templates.replaceConfirm')}
               </Button>
             </DialogFooter>
           </>
         ) : (
           <>
             <DialogHeader>
-              <DialogTitle>Start from a template</DialogTitle>
+              <DialogTitle>{t('templates.title')}</DialogTitle>
               <DialogDescription>
-                Pick a ready-made form. You can change every question
-                afterwards.
+                {t('templates.description')}
               </DialogDescription>
             </DialogHeader>
             <ul className="grid gap-3 sm:grid-cols-2">
@@ -111,7 +112,9 @@ export default function TemplatePicker({ onApply }: Props) {
                       {template.description}
                     </span>
                     <span className="mt-auto pt-2 text-xs text-muted-foreground">
-                      {template.elements.length} elements
+                      {t('templates.elements', {
+                        count: template.elements.length,
+                      })}
                     </span>
                   </button>
                 </li>

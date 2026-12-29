@@ -37,10 +37,12 @@ import ResponsesDialog from './ResponsesDialog';
 import NotificationsDialog from './NotificationsDialog';
 import SubmissionSettingsDialog from './SubmissionSettingsDialog';
 import EmbedDialog from './EmbedDialog';
+import { useT } from '../../i18n';
 
 export default function DataTableRowActions({ formId }: { formId: string }) {
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();
+  const { t } = useT();
 
   const queryClient = useQueryClient();
   const axiosPrivate = useAxiosPrivate();
@@ -50,9 +52,9 @@ export default function DataTableRowActions({ formId }: { formId: string }) {
       queryClient.invalidateQueries({
         queryKey: ['forms'],
       });
-      toast.success('Form deleted successfully');
+      toast.success(t('actions.deletedToast'));
     },
-    onError: () => toast.error('Error deleting form'),
+    onError: () => toast.error(t('actions.deleteError')),
   });
 
   const copyFormLink = async () => {
@@ -60,9 +62,9 @@ export default function DataTableRowActions({ formId }: { formId: string }) {
 
     try {
       await navigator.clipboard.writeText(formUrl);
-      toast.success('Form link copied to clipboard');
+      toast.success(t('actions.linkCopied'));
     } catch {
-      toast.error('Error copying form link');
+      toast.error(t('actions.linkCopyError'));
     }
   };
 
@@ -74,16 +76,16 @@ export default function DataTableRowActions({ formId }: { formId: string }) {
           className="h-8 w-8 p-0 data-[state=open]:bg-muted"
           onClick={e => e.stopPropagation()}
         >
-          <span className="sr-only">Open menu</span>
+          <span className="sr-only">{t('actions.openMenu')}</span>
           <MoreHorizontal className="h-4 w-4" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="end"
-        className="w-[190px]"
+        className="min-w-[190px]"
         onClick={e => e.stopPropagation()}
       >
-        <DropdownMenuLabel>Actions</DropdownMenuLabel>
+        <DropdownMenuLabel>{t('actions.title')}</DropdownMenuLabel>
         <DropdownMenuItem
           className="flex items-center gap-2"
           onClick={() =>
@@ -91,14 +93,14 @@ export default function DataTableRowActions({ formId }: { formId: string }) {
           }
         >
           <LinkIcon className="h-4 w-4 text-muted-foreground" />
-          <span>Open Form Link</span>
+          <span>{t('actions.openLink')}</span>
         </DropdownMenuItem>
         <DropdownMenuItem
           className="flex items-center gap-2"
           onClick={copyFormLink}
         >
           <CopyIcon className="h-4 w-4 text-muted-foreground" />
-          <span>Copy form link</span>
+          <span>{t('actions.copyLink')}</span>
         </DropdownMenuItem>
         <EmbedDialog formId={formId} closeHandler={() => setOpen(false)}>
           <DropdownMenuItem
@@ -106,7 +108,7 @@ export default function DataTableRowActions({ formId }: { formId: string }) {
             onSelect={e => e.preventDefault()}
           >
             <CodeIcon className="h-4 w-4 text-muted-foreground" />
-            <span>Embed</span>
+            <span>{t('actions.embed')}</span>
           </DropdownMenuItem>
         </EmbedDialog>
         <ResponsesDialog formId={formId} closeHandler={() => setOpen(false)}>
@@ -115,7 +117,7 @@ export default function DataTableRowActions({ formId }: { formId: string }) {
             onSelect={e => e.preventDefault()}
           >
             <FilesIcon className="h-4 w-4 text-muted-foreground" />
-            <span>Show Responses</span>
+            <span>{t('actions.responses')}</span>
           </DropdownMenuItem>
         </ResponsesDialog>
         <NotificationsDialog
@@ -127,7 +129,7 @@ export default function DataTableRowActions({ formId }: { formId: string }) {
             onSelect={e => e.preventDefault()}
           >
             <BellIcon className="h-4 w-4 text-muted-foreground" />
-            <span>Notifications</span>
+            <span>{t('actions.notifications')}</span>
           </DropdownMenuItem>
         </NotificationsDialog>
         <SubmissionSettingsDialog
@@ -139,7 +141,7 @@ export default function DataTableRowActions({ formId }: { formId: string }) {
             onSelect={e => e.preventDefault()}
           >
             <ShieldCheckIcon className="h-4 w-4 text-muted-foreground" />
-            <span>Limits &amp; protection</span>
+            <span>{t('actions.limits')}</span>
           </DropdownMenuItem>
         </SubmissionSettingsDialog>
         <DropdownMenuItem
@@ -147,7 +149,7 @@ export default function DataTableRowActions({ formId }: { formId: string }) {
           onClick={() => navigate(formId + '/edit')}
         >
           <EditIcon className="h-4 w-4 text-muted-foreground" />
-          <span>Edit</span>
+          <span>{t('common.edit')}</span>
         </DropdownMenuItem>
         <AlertDialog
           onOpenChange={open => {
@@ -160,15 +162,14 @@ export default function DataTableRowActions({ formId }: { formId: string }) {
               onSelect={e => e.preventDefault()}
             >
               <Trash2Icon className="h-4 w-4 text-muted-foreground" />
-              <span>Delete</span>
+              <span>{t('common.delete')}</span>
             </DropdownMenuItem>
           </AlertDialogTrigger>
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+              <AlertDialogTitle>{t('common.confirmTitle')}</AlertDialogTitle>
               <AlertDialogDescription>
-                This action cannot be undone. This will permanently delete your
-                data and remove your data from our servers.
+                {t('common.confirmDeleteDescription')}
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter className="sm:space-x-4">
@@ -179,9 +180,11 @@ export default function DataTableRowActions({ formId }: { formId: string }) {
                   mutate();
                 }}
               >
-                Yes, delete form
+                {t('actions.confirmDelete')}
               </Button>
-              <AlertDialogCancel disabled={isPending}>Cancel</AlertDialogCancel>
+              <AlertDialogCancel disabled={isPending}>
+                {t('common.cancel')}
+              </AlertDialogCancel>
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>

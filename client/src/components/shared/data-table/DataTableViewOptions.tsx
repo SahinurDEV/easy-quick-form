@@ -1,3 +1,4 @@
+import { useT } from '@/i18n';
 import { DropdownMenuTrigger } from '@radix-ui/react-dropdown-menu';
 import { Settings2Icon } from 'lucide-react';
 import { Table } from '@tanstack/react-table';
@@ -18,6 +19,8 @@ interface DataTableViewOptionsProps<TData> {
 export function DataTableViewOptions<TData>({
   table,
 }: DataTableViewOptionsProps<TData>) {
+  const { t } = useT();
+
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -27,11 +30,11 @@ export function DataTableViewOptions<TData>({
           className="ml-auto hidden h-8 lg:flex"
         >
           <Settings2Icon className="mr-2 h-4 w-4" />
-          View
+          {t('table.view')}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-[150px]">
-        <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
+        <DropdownMenuLabel>{t('table.toggleColumns')}</DropdownMenuLabel>
         <DropdownMenuSeparator />
         {table
           .getAllColumns()
@@ -48,14 +51,16 @@ export function DataTableViewOptions<TData>({
                 onCheckedChange={value => column.toggleVisibility(!!value)}
               >
                 {column.id === 'isActive'
-                  ? 'Status'
+                  ? t('myForms.status')
                   : column.id === 'createdAt'
-                    ? 'Created Date'
+                    ? t('myForms.created')
                     : column.id === 'updatedAt'
-                      ? 'Last Updated'
+                      ? t('myForms.updated')
                       : column.id === 'name'
-                        ? 'Form Name'
-                        : column.id}
+                        ? t('myForms.name')
+                        : column.id === 'responseCount'
+                          ? t('myForms.responses')
+                          : column.id}
               </DropdownMenuCheckboxItem>
             );
           })}

@@ -37,6 +37,8 @@ export type SubmissionSettings = {
   /** Respondents are sent here after submitting; wins over the message. */
   redirectUrl: string | null;
   allowAnotherResponse: boolean;
+  /** Language of the form page's own texts, or 'auto'. */
+  language?: string;
   responseCount: number;
   closedReason: 'inactive' | 'date' | 'limit' | null;
 };
@@ -46,6 +48,25 @@ interface Props {
   formId: string;
   closeHandler: () => void;
 }
+
+import {
+  FORM_LANGUAGES,
+  LOCALE_NAMES,
+  useFormT,
+  useT,
+  type AppKey,
+  type FormLanguage,
+} from '../../i18n';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '../ui/Select';
+
+const isFormLanguage = (value: unknown): value is FormLanguage =>
+  (FORM_LANGUAGES as readonly unknown[]).includes(value);
 
 const MAX_RESPONSES = 1_000_000;
 const MAX_MESSAGE_LENGTH = 500;
@@ -64,11 +85,11 @@ const isWebAddress = (value: string) => {
 
 const CLOSED_REASONS: Record<
   NonNullable<SubmissionSettings['closedReason']>,
-  string
+  AppKey
 > = {
-  inactive: 'it is switched off in My Forms',
-  date: 'its closing time has passed',
-  limit: 'it has reached its response limit',
+  inactive: 'limits.closedInactive',
+  date: 'limits.closedDate',
+  limit: 'limits.closedLimit',
 };
 
 const fieldError = (error: unknown, field: string, fallback: string) => {
@@ -93,6 +114,7 @@ export default function SubmissionSettingsDialog({
   closeHandler,
 }: Props) {
   const [open, setOpen] = useState(false);
+  const { t } = useT();
 
   return (
     <Dialog
@@ -105,11 +127,8 @@ export default function SubmissionSettingsDialog({
       <DialogTrigger asChild>{children}</DialogTrigger>
       <DialogContent className="max-h-[90vh] overflow-y-auto bg-background text-foreground">
         <DialogHeader>
-          <DialogTitle>Limits &amp; protection</DialogTitle>
-          <DialogDescription>
-            Keep spam out, decide when this form stops taking responses and what
-            people see after submitting.
-          </DialogDescription>
+          <DialogTitle>{t('actions.limits')}</DialogTitle>
+          <DialogDescription>{t('limits.description')}</DialogDescription>
         </DialogHeader>
         {open && <SubmissionSettingsForm formId={formId} />}
       </DialogContent>
@@ -120,6 +139,7 @@ export default function SubmissionSettingsDialog({
 function SubmissionSettingsForm({ formId }: { formId: string }) {
   const axiosPrivate = useAxiosPrivate();
   const queryClient = useQueryClient();
+  const { t } = useT();
   const queryKey = ['forms', formId, 'submission-settings'];
   const path = '/forms/' + formId + '/submission-settings';
 
@@ -133,7 +153,11 @@ function SubmissionSettingsForm({ formId }: { formId: string }) {
 
   if (isPending)
     return (
-      <img src={LoadingSvg} alt="Loading Spinner" className="mx-auto h-20" />
+      <img
+        src={LoadingSvg}
+        alt={t('common.loading')}
+        className="mx-auto h-20"
+      />
     );
   if (isError) return <Error fullScreen={false} />;
 
@@ -148,9 +172,7 @@ function SubmissionSettingsForm({ formId }: { formId: string }) {
           className="flex items-start gap-2 rounded-lg border border-border bg-muted p-3 text-sm text-foreground"
         >
           <LockIcon aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
-          <span>
-            This form is closed right now: {CLOSED_REASONS[data.closedReason]}.
-          </span>
+          <span>{t(CLOSED_REASONS[data.closedReason])}</span>
         </p>
       ) : null}
       <ProtectionSection settings={data} path={path} onSaved={store} />
@@ -172,6 +194,7 @@ function SubmissionSettingsForm({ formId }: { formId: string }) {
         path={path}
         onSaved={store}
       />
+      <LanguageSection settings={data} path={path} onSaved={store} />
     </div>
   );
 }
@@ -182,8 +205,75 @@ interface SectionProps {
   onSaved: (settings: SubmissionSettings) => void;
 }
 
+/**
+ * The language of the form page's own texts (never of the questions). This
+ * is a setting of the form, for its respondents; the language of the app is
+ * chosen in the header.
+ */
+function LanguageSection({ settings, path, onSaved }: SectionProps) {
+  const axiosPrivate = useAxiosPrivate();
+  const { t } = useT();
+  const value = isFormLanguage(settings.language) ? settings.language : 'auto';
+
+  const { mutate, isPending } = useMutation({
+    mutationFn: (language: FormLanguage) =>
+      axiosPrivate
+        .patch(path, { language })
+        .then(res => res.data.data.settings as SubmissionSettings),
+    onSuccess: saved => {
+      onSaved(saved);
+      toast.success(t('formLanguage.saved'));
+    },
+    onError: error =>
+      toast.error(fieldError(error, 'language', t('limits.settingError'))),
+  });
+
+  return (
+    <section className="rounded-lg border border-border bg-card p-4 text-card-foreground">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <Label htmlFor="form-language" className="text-sm font-medium">
+          {t('formLanguage.title')}
+        </Label>
+        <Select
+          value={value}
+          disabled={isPending}
+          onValueChange={next => {
+            if (isFormLanguage(next) && next !== value) mutate(next);
+          }}
+        >
+          <SelectTrigger
+            id="form-language"
+            className="w-auto min-w-[11rem] max-w-full gap-2"
+            aria-describedby="form-language-help"
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {FORM_LANGUAGES.map(language => (
+              <SelectItem
+                value={language}
+                key={language}
+                // Each language is named in its own words and script.
+                lang={language === 'auto' ? undefined : language}
+              >
+                {language === 'auto'
+                  ? t('formLanguage.auto')
+                  : LOCALE_NAMES[language]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      <p id="form-language-help" className="mt-2 text-sm text-muted-foreground">
+        {t('formLanguage.help')}
+      </p>
+    </section>
+  );
+}
+
 function ProtectionSection({ settings, path, onSaved }: SectionProps) {
   const axiosPrivate = useAxiosPrivate();
+  const { t } = useT();
   const { mutate, isPending } = useMutation({
     mutationFn: (turnstileEnabled: boolean) =>
       axiosPrivate
@@ -192,27 +282,26 @@ function ProtectionSection({ settings, path, onSaved }: SectionProps) {
     onSuccess: saved => {
       onSaved(saved);
       toast.success(
-        saved.turnstileEnabled
-          ? 'The “I am human” check is on'
-          : 'The “I am human” check is off',
+        t(
+          saved.turnstileEnabled ? 'limits.turnstileOn' : 'limits.turnstileOff',
+        ),
       );
     },
     onError: error =>
       toast.error(
-        fieldError(error, 'turnstileEnabled', 'Error saving the setting'),
+        fieldError(error, 'turnstileEnabled', t('limits.settingError')),
       ),
   });
 
   return (
     <section className="rounded-lg border border-border bg-card p-4 text-card-foreground">
-      <h3 className="text-sm font-medium">Spam protection</h3>
+      <h3 className="text-sm font-medium">{t('limits.spamTitle')}</h3>
       <p className="mt-2 text-sm text-muted-foreground">
-        Always on: a hidden field that catches simple bots, and a limit on how
-        many responses one network can send in a short time.
+        {t('limits.spamAlways')}
       </p>
       <div className="mt-4 flex items-center justify-between gap-4 border-t border-border pt-4">
         <Label htmlFor="protect-turnstile" className="text-sm font-medium">
-          Ask visitors to pass an “I am human” check
+          {t('limits.turnstileLabel')}
         </Label>
         <Switch
           id="protect-turnstile"
@@ -231,8 +320,8 @@ function ProtectionSection({ settings, path, onSaved }: SectionProps) {
         className="mt-2 text-sm text-muted-foreground"
       >
         {settings.turnstileAvailable
-          ? 'Uses Cloudflare Turnstile. Most people pass without doing anything; a response is only accepted after the check.'
-          : 'Cloudflare Turnstile is not set up on this server. The administrator needs to add the Turnstile keys before this can be turned on.'}
+          ? t('limits.turnstileHelp')
+          : t('limits.turnstileUnavailable')}
       </p>
     </section>
   );
@@ -240,6 +329,9 @@ function ProtectionSection({ settings, path, onSaved }: SectionProps) {
 
 function LimitsSection({ settings, path, onSaved }: SectionProps) {
   const axiosPrivate = useAxiosPrivate();
+  const { t, number } = useT();
+  // What respondents get without a text of the owner's own.
+  const { t: f } = useFormT();
   const saved = {
     maxResponses: settings.maxResponses?.toString() ?? '',
     closesAt: toLocalInput(settings.closesAt),
@@ -267,7 +359,7 @@ function LimitsSection({ settings, path, onSaved }: SectionProps) {
         .then(res => res.data.data.settings as SubmissionSettings),
     onSuccess: next => {
       onSaved(next);
-      toast.success('Limits saved');
+      toast.success(t('limits.saved'));
     },
     onError: error => {
       const fields = ['maxResponses', 'closesAt', 'closedMessage'];
@@ -279,7 +371,7 @@ function LimitsSection({ settings, path, onSaved }: SectionProps) {
       for (const field of fields)
         if (serverErrors[field]?.[0]) next[field] = serverErrors[field][0];
       if (Object.keys(next).length > 0) setErrors(next);
-      else toast.error(fieldError(error, '', 'Error saving the limits'));
+      else toast.error(fieldError(error, '', t('limits.saveError')));
     },
   });
 
@@ -292,15 +384,17 @@ function LimitsSection({ settings, path, onSaved }: SectionProps) {
       limit !== null &&
       (!Number.isInteger(limit) || limit < 1 || limit > MAX_RESPONSES)
     )
-      next.maxResponses = `Enter a whole number from 1 to ${MAX_RESPONSES.toLocaleString('en')}, or leave it empty`;
+      next.maxResponses = t('limits.maxInvalid', { max: MAX_RESPONSES });
 
     // A datetime-local value has no zone: it is read in the browser's zone.
     const date = closesAt ? new Date(closesAt) : null;
     if (date && Number.isNaN(date.getTime()))
-      next.closesAt = 'Enter a valid date and time';
+      next.closesAt = t('limits.dateInvalid');
 
     if (closedMessage.trim().length > MAX_MESSAGE_LENGTH)
-      next.closedMessage = `Keep the message under ${MAX_MESSAGE_LENGTH} characters`;
+      next.closedMessage = t('limits.messageTooLong', {
+        max: MAX_MESSAGE_LENGTH,
+      });
 
     setErrors(next);
     if (Object.keys(next).length > 0) return;
@@ -321,11 +415,11 @@ function LimitsSection({ settings, path, onSaved }: SectionProps) {
       noValidate
       className="space-y-4 rounded-lg border border-border bg-card p-4 text-card-foreground"
     >
-      <h3 className="text-sm font-medium">Response limits</h3>
+      <h3 className="text-sm font-medium">{t('limits.title')}</h3>
 
       <div className="space-y-2">
         <Label htmlFor="limit-max-responses" className="text-sm font-medium">
-          Close after this many responses
+          {t('limits.maxLabel')}
         </Label>
         <Input
           id="limit-max-responses"
@@ -334,7 +428,7 @@ function LimitsSection({ settings, path, onSaved }: SectionProps) {
           min={1}
           max={MAX_RESPONSES}
           step={1}
-          placeholder="No limit"
+          placeholder={t('limits.noLimit')}
           value={maxResponses}
           aria-invalid={Boolean(errors.maxResponses)}
           aria-describedby="limit-max-responses-help"
@@ -352,16 +446,13 @@ function LimitsSection({ settings, path, onSaved }: SectionProps) {
           id="limit-max-responses-help"
           className="text-sm text-muted-foreground"
         >
-          {settings.responseCount === 1
-            ? '1 response so far.'
-            : `${settings.responseCount} responses so far.`}{' '}
-          Leave it empty for no limit.
+          {t('limits.maxHelp', { count: settings.responseCount })}
         </p>
       </div>
 
       <div className="space-y-2 border-t border-border pt-4">
         <Label htmlFor="limit-closes-at" className="text-sm font-medium">
-          Close at this date and time
+          {t('limits.closesAtLabel')}
         </Label>
         <div className="flex gap-2">
           <Input
@@ -382,7 +473,7 @@ function LimitsSection({ settings, path, onSaved }: SectionProps) {
             disabled={!closesAt}
             onClick={() => setClosesAt('')}
           >
-            Clear
+            {t('limits.clear')}
           </Button>
         </div>
         {errors.closesAt ? (
@@ -391,19 +482,19 @@ function LimitsSection({ settings, path, onSaved }: SectionProps) {
           </p>
         ) : null}
         <p id="limit-closes-at-help" className="text-sm text-muted-foreground">
-          In your local time. Leave it empty to keep the form open.
+          {t('limits.closesAtHelp')}
         </p>
       </div>
 
       <div className="space-y-2 border-t border-border pt-4">
         <Label htmlFor="limit-closed-message" className="text-sm font-medium">
-          Message shown when the form is closed
+          {t('limits.closedMessageLabel')}
         </Label>
         <Textarea
           id="limit-closed-message"
           rows={3}
           maxLength={MAX_MESSAGE_LENGTH}
-          placeholder={settings.defaultClosedMessage}
+          placeholder={f('form.closed')}
           value={closedMessage}
           aria-invalid={Boolean(errors.closedMessage)}
           aria-describedby="limit-closed-message-help"
@@ -421,15 +512,14 @@ function LimitsSection({ settings, path, onSaved }: SectionProps) {
           id="limit-closed-message-help"
           className="text-sm text-muted-foreground"
         >
-          Visitors see this instead of the questions, also when you switch the
-          form off in My Forms. {closedMessage.trim().length}/
-          {MAX_MESSAGE_LENGTH}
+          {t('limits.closedMessageHelp')} {number(closedMessage.trim().length)}/
+          {number(MAX_MESSAGE_LENGTH)}
         </p>
       </div>
 
       <div className="flex justify-end">
         <Button type="submit" disabled={!isDirty} isLoading={isPending}>
-          Save limits
+          {t('limits.save')}
         </Button>
       </div>
     </form>
@@ -438,6 +528,8 @@ function LimitsSection({ settings, path, onSaved }: SectionProps) {
 
 function AfterSubmitSection({ settings, path, onSaved }: SectionProps) {
   const axiosPrivate = useAxiosPrivate();
+  const { t, number } = useT();
+  const { t: f } = useFormT();
   const saved = {
     thankYouMessage: settings.thankYouMessage ?? '',
     redirectUrl: settings.redirectUrl ?? '',
@@ -466,7 +558,7 @@ function AfterSubmitSection({ settings, path, onSaved }: SectionProps) {
         .then(res => res.data.data.settings as SubmissionSettings),
     onSuccess: next => {
       onSaved(next);
-      toast.success('After-submit settings saved');
+      toast.success(t('after.saved'));
     },
     onError: error => {
       const serverErrors = isAxiosError(error)
@@ -477,7 +569,7 @@ function AfterSubmitSection({ settings, path, onSaved }: SectionProps) {
       for (const field of ['thankYouMessage', 'redirectUrl'])
         if (serverErrors[field]?.[0]) next[field] = serverErrors[field][0];
       if (Object.keys(next).length > 0) setErrors(next);
-      else toast.error(fieldError(error, '', 'Error saving the settings'));
+      else toast.error(fieldError(error, '', t('after.saveError')));
     },
   });
 
@@ -487,10 +579,11 @@ function AfterSubmitSection({ settings, path, onSaved }: SectionProps) {
     const url = redirectUrl.trim();
 
     if (thankYouMessage.trim().length > MAX_MESSAGE_LENGTH)
-      next.thankYouMessage = `Keep the message under ${MAX_MESSAGE_LENGTH} characters`;
+      next.thankYouMessage = t('limits.messageTooLong', {
+        max: MAX_MESSAGE_LENGTH,
+      });
     if (url && (url.length > MAX_URL_LENGTH || !isWebAddress(url)))
-      next.redirectUrl =
-        'Enter a full address starting with http:// or https://';
+      next.redirectUrl = t('after.urlInvalid');
 
     setErrors(next);
     if (Object.keys(next).length > 0) return;
@@ -511,17 +604,17 @@ function AfterSubmitSection({ settings, path, onSaved }: SectionProps) {
       noValidate
       className="space-y-4 rounded-lg border border-border bg-card p-4 text-card-foreground"
     >
-      <h3 className="text-sm font-medium">After submitting</h3>
+      <h3 className="text-sm font-medium">{t('after.title')}</h3>
 
       <div className="space-y-2">
         <Label htmlFor="after-message" className="text-sm font-medium">
-          Thank-you message
+          {t('after.messageLabel')}
         </Label>
         <Textarea
           id="after-message"
           rows={3}
           maxLength={MAX_MESSAGE_LENGTH}
-          placeholder={settings.defaultThankYouMessage}
+          placeholder={f('form.thankYou')}
           value={thankYouMessage}
           aria-invalid={Boolean(errors.thankYouMessage)}
           aria-describedby="after-message-help"
@@ -536,15 +629,15 @@ function AfterSubmitSection({ settings, path, onSaved }: SectionProps) {
           </p>
         ) : null}
         <p id="after-message-help" className="text-sm text-muted-foreground">
-          Shown as plain text once a response is sent.{' '}
-          {redirects ? 'Not shown while a redirect address is set. ' : ''}
-          {thankYouMessage.trim().length}/{MAX_MESSAGE_LENGTH}
+          {t('after.messageHelp')}{' '}
+          {redirects ? t('after.messageHidden') + ' ' : ''}
+          {number(thankYouMessage.trim().length)}/{number(MAX_MESSAGE_LENGTH)}
         </p>
       </div>
 
       <div className="space-y-2 border-t border-border pt-4">
         <Label htmlFor="after-redirect" className="text-sm font-medium">
-          Or send people to this page
+          {t('after.redirectLabel')}
         </Label>
         <Input
           id="after-redirect"
@@ -566,15 +659,14 @@ function AfterSubmitSection({ settings, path, onSaved }: SectionProps) {
           </p>
         ) : null}
         <p id="after-redirect-help" className="text-sm text-muted-foreground">
-          People see the name of the site for a moment and are then taken there.
-          Leave it empty to show the message instead.
+          {t('after.redirectHelp')}
         </p>
       </div>
 
       <div className="border-t border-border pt-4">
         <div className="flex items-center justify-between gap-4">
           <Label htmlFor="after-another" className="text-sm font-medium">
-            Offer “Submit another response”
+            {t('after.anotherLabel')}
           </Label>
           <Switch
             id="after-another"
@@ -587,13 +679,13 @@ function AfterSubmitSection({ settings, path, onSaved }: SectionProps) {
           id="after-another-help"
           className="mt-2 text-sm text-muted-foreground"
         >
-          A link under the thank-you message that brings back the empty form.
+          {t('after.anotherHelp')}
         </p>
       </div>
 
       <div className="flex justify-end">
         <Button type="submit" disabled={!isDirty} isLoading={isPending}>
-          Save
+          {t('common.save')}
         </Button>
       </div>
     </form>

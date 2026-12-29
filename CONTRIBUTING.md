@@ -81,6 +81,35 @@ pnpm -F @form-builder/client build
 Code is formatted with **Prettier** (config in `.prettierrc`). Run `pnpm format` before
 committing, or `pnpm format:check` to verify (CI runs the check).
 
+## Adding a language
+
+The texts of the interface live in `client/src/i18n/locales/<code>/`, in two files per
+language: `form.ts` (everything a public form page can show) and `app.ts` (the rest of
+the app). English is the source; its keys are the type every other language must match.
+
+1. Copy `locales/en/form.ts` and `locales/en/app.ts` to `locales/<code>/` and
+   translate the values. Keep the keys and the `{{placeholders}}` as they are; keep
+   product words such as Email, Webhook, CSV and Embed in English. Counted texts come
+   in pairs (`…_one`, `…_other`): provide the forms your language has
+   (`Intl.PluralRules` decides which one is used).
+2. Add the code to `LOCALES` and its own name to `LOCALE_NAMES` in
+   `client/src/i18n/locales.ts`, and the two `import()` lines to the loaders in
+   `client/src/i18n/resources.ts`.
+3. It is then offered as a **Form language** too, which the server must accept: add
+   the code to `FORM_LANGUAGES` in `packages/validation/src/index.ts` (a test fails
+   until both lists are equal) and to the `language` enum in
+   `server/src/docs/openapi.ts`.
+4. If the UI font has no letters for your script, add a font for it in
+   `client/index.html` and to `fontFamily.sans` in `client/tailwind.config.ts`.
+5. Run `pnpm -F @form-builder/client test`: `src/i18n/i18n.test.ts` fails on a missing
+   key, an extra key or a placeholder that differs from English. Then look at the app
+   and at a form page in your language, also on a phone-sized screen.
+
+New text in the code goes through `useT()` (app) or `useFormT()` (form page and the
+widgets it shares with the app): add the key to the English file first, then to every
+other language. Numbers passed as values are written in the digits of the language;
+use `number()` and `date()` of the same hooks for the rest.
+
 ## Deployment
 
 There is nothing to deploy by hand. Once your PR is merged and CI passes on `main`,

@@ -106,7 +106,7 @@ describe('ResponsesTable', () => {
         .getAllByRole('cell')
         .map(cell => cell.textContent),
     ).toEqual([
-      'Dec 1, 2026 10:02 AM',
+      'Dec 1, 2026, 10:02 AM',
       'Person 2',
       'Yes',
       'React; Node',
@@ -117,7 +117,7 @@ describe('ResponsesTable', () => {
       within(rows[1])
         .getAllByRole('cell')
         .map(cell => cell.textContent),
-    ).toEqual(['Dec 1, 2026 10:01 AM', 'Person 1', '-', '-', '-']);
+    ).toEqual(['Dec 1, 2026, 10:01 AM', 'Person 1', '-', '-', '-']);
     expect(screen.getByText('1-2 of 2, newest first')).toBeInTheDocument();
   });
 

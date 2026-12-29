@@ -14,6 +14,12 @@ import {
   getFileUploadSettings,
 } from '../utils/fileUpload';
 import { PAGE_BREAK_ELEMENT_TYPE } from '../utils/steps';
+import { appTranslator } from '../i18n';
+
+// The first label of a new option, in the language of the interface. It is
+// the owner's own text from then on, like every label of a form.
+const optionLabel = (number: number) =>
+  appTranslator().t('builder.optionDefault', { number });
 
 interface FormPlaygroundStoreType {
   formElements: FormElementsType[];
@@ -60,8 +66,8 @@ export const useFormPlaygroundStore = createWithEqualityFn(
               'combobox',
             ].includes(type)
               ? [
-                  { label: 'Option 1', value: uuid() },
-                  { label: 'Option 2', value: uuid() },
+                  { label: optionLabel(1), value: uuid() },
+                  { label: optionLabel(2), value: uuid() },
                 ]
               : undefined,
             fileUpload:
@@ -109,7 +115,7 @@ export const useFormPlaygroundStore = createWithEqualityFn(
           draft.formElements.forEach(el => {
             if (el.id === id) {
               el.options?.push({
-                label: 'Option ' + (el.options.length + 1),
+                label: optionLabel(el.options.length + 1),
                 value: uuid(),
               });
               return;

@@ -20,6 +20,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from '../ui/Select';
+import { useT, type AppKey } from '../../i18n';
+
+const KIND_LABELS: Record<string, AppKey> = {
+  images: 'fileSettings.images',
+  pdf: 'fileSettings.pdf',
+  documents: 'fileSettings.documents',
+};
 
 interface Props {
   formElement: FormElementsType;
@@ -29,6 +36,7 @@ interface Props {
 export default function FileUploadSettings({ formElement }: Props) {
   const { id } = formElement;
   const settings = getFileUploadSettings(formElement);
+  const { t, number } = useT();
   const updateFileUpload = useFormPlaygroundStore(
     state => state.updateFileUpload,
   );
@@ -63,9 +71,12 @@ export default function FileUploadSettings({ formElement }: Props) {
   return (
     <div className="space-y-4 rounded-md border border-border px-4 py-3">
       <fieldset className="space-y-2">
-        <legend className="text-sm font-medium">Allowed files</legend>
+        <legend className="text-sm font-medium">
+          {t('fileSettings.allowed')}
+        </legend>
         <ul className="flex flex-wrap gap-x-8 gap-y-2">
-          {FILE_UPLOAD_KINDS.map(({ kind, label, description }) => {
+          {FILE_UPLOAD_KINDS.map(({ kind, label: name, description }) => {
+            const label = KIND_LABELS[kind] ? t(KIND_LABELS[kind]) : name;
             const checked = settings.kinds.includes(kind);
             const inputId = `kind-${kind}-${id}`;
             return (
@@ -103,7 +114,7 @@ export default function FileUploadSettings({ formElement }: Props) {
       <div className="flex flex-wrap gap-x-8 gap-y-3">
         <div className="flex items-center gap-3">
           <Label htmlFor={`max-size-${id}`} className="font-normal">
-            Max size per file
+            {t('fileSettings.maxSize')}
           </Label>
           <Select
             value={String(maxSizeMb)}
@@ -117,7 +128,7 @@ export default function FileUploadSettings({ formElement }: Props) {
             <SelectContent>
               {sizeChoices.map(size => (
                 <SelectItem value={String(size)} key={size}>
-                  {size} MB
+                  {number(size)} MB
                 </SelectItem>
               ))}
             </SelectContent>
@@ -125,7 +136,7 @@ export default function FileUploadSettings({ formElement }: Props) {
         </div>
         <div className="flex items-center gap-3">
           <Label htmlFor={`max-files-${id}`} className="font-normal">
-            Max number of files
+            {t('fileSettings.maxFiles')}
           </Label>
           <Select
             value={String(settings.maxFiles)}
@@ -142,7 +153,7 @@ export default function FileUploadSettings({ formElement }: Props) {
                 (_, i) => i + 1,
               ).map(count => (
                 <SelectItem value={String(count)} key={count}>
-                  {count}
+                  {number(count)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -150,7 +161,7 @@ export default function FileUploadSettings({ formElement }: Props) {
         </div>
       </div>
       <p className="text-xs text-muted-foreground">
-        Only you can download the files, from the responses of this form.
+        {t('fileSettings.private')}
       </p>
     </div>
   );
