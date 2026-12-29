@@ -22,6 +22,8 @@ export interface IFormSubmissionSettings {
   redirectUrl?: string | null;
   /** Offer "Submit another response" after submitting. Default: yes. */
   allowAnother?: boolean;
+  /** Language of the form page's own texts; missing means 'auto'. */
+  language?: string;
 }
 
 interface IForm {
@@ -81,6 +83,7 @@ const formSchema = new Schema<IForm>(
       thankYouMessage: String,
       redirectUrl: String,
       allowAnother: { type: Boolean, default: true },
+      language: String,
     },
     // No default on purpose: "missing" means "not counted yet".
     responseSlots: Number,

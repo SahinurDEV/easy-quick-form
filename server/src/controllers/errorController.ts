@@ -7,7 +7,7 @@ export const globalErrorHandler: ErrorRequestHandler = (
   res,
   _next,
 ) => {
-  const { message, data, errors, isOperational } = err;
+  const { message, data, errors, code, isOperational } = err;
   err.statusCode = isOperational ? err.statusCode || 500 : 500;
   err.status = isOperational ? err.status || 'error' : 'error';
 
@@ -27,5 +27,6 @@ export const globalErrorHandler: ErrorRequestHandler = (
     message: isOperational ? message : 'Something went wrong!',
     data,
     errors,
+    code: isOperational ? code : undefined,
   });
 };

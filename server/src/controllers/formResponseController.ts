@@ -19,7 +19,7 @@ import logger from '../utils/logger';
 import { honeypotReason } from '../utils/honeypot';
 import { requiresTurnstile, verifyTurnstileToken } from '../utils/turnstile';
 import {
-  closedMessage,
+  closedError,
   getClosedReason,
   releaseResponseSlot,
   reserveResponseSlot,
@@ -203,8 +203,7 @@ export const createResponse = catchAsyncError(
 
     const form = await Form.findById(req.params.id).select(NOTIFICATION_FIELDS);
     if (!form) return next(new AppError('No form found with that ID', 404));
-    if ((await getClosedReason(form)) !== null)
-      return next(new AppError(closedMessage(form), 400));
+    if ((await getClosedReason(form)) !== null) return next(closedError(form));
 
     const submitted: unknown[] = Array.isArray(response)
       ? response
@@ -243,6 +242,7 @@ export const createResponse = catchAsyncError(
             'The "I am human" check was not completed. Please try it again.',
             400,
             { turnstileToken: ['The verification failed or has expired'] },
+            'TURNSTILE_FAILED',
           ),
         );
       if (outcome === 'unavailable')
@@ -250,14 +250,15 @@ export const createResponse = catchAsyncError(
           new AppError(
             'The "I am human" check could not be confirmed right now. Your answers were not sent. Please try again in a moment.',
             503,
+            undefined,
+            'TURNSTILE_UNAVAILABLE',
           ),
         );
     }
 
     // From here on the response counts against the form's limit. The slot is
     // given back if the response is not stored after all.
-    if (!(await reserveResponseSlot(form)))
-      return next(new AppError(closedMessage(form), 400));
+    if (!(await reserveResponseSlot(form))) return next(closedError(form));
     const releaseSlot = () =>
       releaseResponseSlot(form._id).catch(err =>
         logger.error({ err }, 'Could not release a response slot'),
@@ -286,6 +287,8 @@ export const createResponse = catchAsyncError(
           throw new AppError(
             'One or more attached files are no longer available. Please upload them again.',
             400,
+            undefined,
+            'FILES_UNAVAILABLE',
           );
 
         const uploads = await FormUpload.find({ _id: { $in: fileIds } }).lean();

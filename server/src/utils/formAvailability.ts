@@ -1,6 +1,7 @@
 import type { Types } from 'mongoose';
 import Form, { type IFormSubmissionSettings } from '../models/formModel';
 import FormResponse from '../models/formResponseModel';
+import AppError from './appError';
 
 export const DEFAULT_CLOSED_MESSAGE =
   'The form is no longer accepting submissions';
@@ -14,9 +15,28 @@ interface AvailabilityFields {
   responseSlots?: number;
 }
 
+/** The owner's own text for a closed form, or null when there is none. */
+export const customClosedMessage = (
+  form: Pick<AvailabilityFields, 'submission'>,
+) => form.submission?.closedMessage?.trim() || null;
+
 /** The owner's own text for a closed form, or the default one. */
 export const closedMessage = (form: Pick<AvailabilityFields, 'submission'>) =>
-  form.submission?.closedMessage?.trim() || DEFAULT_CLOSED_MESSAGE;
+  customClosedMessage(form) ?? DEFAULT_CLOSED_MESSAGE;
+
+/** The error a closed form answers a submission or an upload with. */
+export const closedError = (form: Pick<AvailabilityFields, 'submission'>) => {
+  const error = new AppError(
+    closedMessage(form),
+    400,
+    undefined,
+    'FORM_CLOSED',
+  );
+  // The owner's own text, so the form page can show it as it is and put
+  // its own (translated) default in place of ours.
+  error.data = { customClosedMessage: customClosedMessage(form) };
+  return error;
+};
 
 /** Responses counted against the form's limit so far. */
 export const usedResponseSlots = async (form: AvailabilityFields) =>
