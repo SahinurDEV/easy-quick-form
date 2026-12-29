@@ -137,6 +137,19 @@ export const FORM_THANK_YOU_MESSAGE_MAX_LENGTH = 500;
 export const FORM_REDIRECT_URL_MAX_LENGTH = 2048;
 
 /**
+ * The language of a form's own texts on its public page (buttons, messages;
+ * never the owner's questions): one of the languages the interface is
+ * translated into, or `auto` for the language of the respondent's browser.
+ */
+export const FORM_LANGUAGES = ['auto', 'en', 'bn'] as const;
+export type FormLanguage = (typeof FORM_LANGUAGES)[number];
+export const DEFAULT_FORM_LANGUAGE: FormLanguage = 'auto';
+
+export const isFormLanguage = (value: unknown): value is FormLanguage =>
+  typeof value === 'string' &&
+  (FORM_LANGUAGES as readonly string[]).includes(value);
+
+/**
  * A page respondents may be sent to after submitting: an absolute http(s)
  * address without a user name or password in it.
  */
@@ -209,6 +222,10 @@ export const formSubmissionSettingsSchema = z.object({
     .optional(),
   // Offer a "Submit another response" link after submitting.
   allowAnotherResponse: z.boolean().optional(),
+  // The language of the form page's own texts.
+  language: z
+    .enum(FORM_LANGUAGES, 'Choose one of the listed languages')
+    .optional(),
 });
 
 // ---------------------------------------------------------------------------

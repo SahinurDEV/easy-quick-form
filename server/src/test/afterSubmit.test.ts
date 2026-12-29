@@ -198,3 +198,149 @@ describe('After-submit settings', () => {
     expect(JSON.stringify(res.body)).not.toContain('example.com/thanks');
   });
 });
+
+describe('Form language', () => {
+  const publicForm = async () =>
+    (await request(app).get(`/api/v1/forms/${formId}`)).body.data.form;
+
+  it("starts as 'auto', for the owner and for respondents", async () => {
+    expect((await publicForm()).language).toBe('auto');
+
+    const res = await request(app).get(settingsUrl()).set(auth(ownerToken));
+    expect(res.body.data.settings.language).toBe('auto');
+  });
+
+  it.each(['bn', 'en', 'auto'])(
+    'saves %s and tells the form page',
+    async language => {
+      await saveSettings({ language: 'bn' });
+      const res = await saveSettings({ language });
+
+      expect(res.status).toBe(200);
+      expect(res.body.data.settings.language).toBe(language);
+      expect((await publicForm()).language).toBe(language);
+    },
+  );
+
+  it.each([
+    'fr',
+    'BN',
+    'bn-BD',
+    '',
+    '<script>',
+    null,
+    42,
+    ['bn'],
+    { $ne: 'en' },
+  ])('refuses the language %j', async language => {
+    const res = await saveSettings({ language });
+
+    expect(res.status).toBe(400);
+    expect(res.body.errors.language).toBeDefined();
+    expect((await publicForm()).language).toBe('auto');
+  });
+
+  it('can only be changed by the owner', async () => {
+    const other = await saveSettings({ language: 'bn' }, otherToken);
+    expect(other.status).toBe(404);
+
+    const anonymous = await request(app)
+      .patch(settingsUrl())
+      .send({ language: 'bn' });
+    expect(anonymous.status).toBe(401);
+
+    // Not through the endpoint that edits the form itself either.
+    await request(app)
+      .patch(`/api/v1/forms/${formId}`)
+      .set(auth(ownerToken))
+      .send({ language: 'bn', submission: { language: 'bn' } });
+
+    expect((await publicForm()).language).toBe('auto');
+  });
+
+  it('leaves the other settings alone, and they leave it alone', async () => {
+    await saveSettings({ thankYouMessage: 'Thanks', language: 'bn' });
+    const res = await saveSettings({ maxResponses: 3 });
+
+    expect(res.body.data.settings).toMatchObject({
+      thankYouMessage: 'Thanks',
+      maxResponses: 3,
+      language: 'bn',
+    });
+  });
+
+  it("reads a value that is not a known language as 'auto'", async () => {
+    await Form.updateOne(
+      { _id: formId },
+      { $set: { 'submission.language': 'tlh' } },
+    );
+
+    expect((await publicForm()).language).toBe('auto');
+  });
+
+  it('shows nothing else of the submission settings to respondents', async () => {
+    await saveSettings({ language: 'bn', maxResponses: 5 });
+
+    const form = await publicForm();
+    expect(form.submission).toBeUndefined();
+    expect(form.maxResponses).toBeUndefined();
+  });
+});
+
+describe('Errors of the public form endpoints', () => {
+  it('names a closed form and missing answers by code', async () => {
+    await request(app)
+      .patch(`/api/v1/forms/${formId}`)
+      .set(auth(ownerToken))
+      .send({ elements: [{ id: 'q1', type: 'single-line', required: true }] });
+
+    const missing = await request(app)
+      .post(`/api/v1/forms/${formId}/responses`)
+      .send({
+        response: [{ elementId: 'q1', elementType: 'single-line', answer: '' }],
+        elapsedMs: 60_000,
+      });
+    expect(missing.status).toBe(400);
+    expect(missing.body.code).toBe('REQUIRED_FIELDS');
+
+    await saveSettings({ closedMessage: 'বন্ধ' });
+    await request(app)
+      .patch(`/api/v1/forms/${formId}`)
+      .set(auth(ownerToken))
+      .send({ isActive: false });
+
+    const closed = await request(app)
+      .post(`/api/v1/forms/${formId}/responses`)
+      .send({
+        response: [
+          { elementId: 'q1', elementType: 'single-line', answer: 'a' },
+        ],
+        elapsedMs: 60_000,
+      });
+    expect(closed.status).toBe(400);
+    expect(closed.body.code).toBe('FORM_CLOSED');
+    expect(closed.body.data).toEqual({ customClosedMessage: 'বন্ধ' });
+
+    const form = (await request(app).get(`/api/v1/forms/${formId}`)).body.data
+      .form;
+    expect(form).toMatchObject({
+      closed: true,
+      closedMessage: 'বন্ধ',
+      customClosedMessage: 'বন্ধ',
+    });
+  });
+
+  it('tells a default closed text apart from one the owner wrote', async () => {
+    await request(app)
+      .patch(`/api/v1/forms/${formId}`)
+      .set(auth(ownerToken))
+      .send({ isActive: false });
+
+    const form = (await request(app).get(`/api/v1/forms/${formId}`)).body.data
+      .form;
+    expect(form.closedMessage).toBe(
+      'The form is no longer accepting submissions',
+    );
+    expect(form.customClosedMessage).toBeNull();
+  });
+});

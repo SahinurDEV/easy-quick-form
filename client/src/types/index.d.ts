@@ -15,6 +15,13 @@ export type FormType = {
   closed?: boolean;
   /** The text to show instead of the questions while `closed`. */
   closedMessage?: string | null;
+  /** The owner's own text for a closed form; null when they wrote none. */
+  customClosedMessage?: string | null;
+  /**
+   * Only on a form fetched by id: the language of the form page's own texts,
+   * or 'auto' for the language of the respondent's browser.
+   */
+  language?: string;
   /** Only on a form fetched by id: submitting needs a Turnstile token. */
   turnstileRequired?: boolean;
   /** Only on a form fetched by id: what happens after a response is sent. */

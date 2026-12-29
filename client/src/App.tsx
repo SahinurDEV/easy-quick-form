@@ -11,6 +11,7 @@ import RequireAuth from './components/auth/RequireAuth';
 import PersistLogin from './components/auth/PersistLogin';
 import Error from './pages/Error';
 import NoFraming from './components/shared/NoFraming';
+import { AppLanguageProvider } from './i18n';
 
 // Route components are lazy-loaded so each page ships in its own chunk
 // instead of one large bundle.
@@ -73,7 +74,18 @@ const appRoutes: RouteObject[] = [
 ];
 
 const router = createBrowserRouter([
-  { element: <NoFraming />, errorElement: <Error />, children: appRoutes },
+  {
+    // The app itself is in the interface language of the person using it. A
+    // public form page is not part of it: it only loads the texts of a form,
+    // in the language its owner chose (see pages/GeneratedForm).
+    element: (
+      <AppLanguageProvider fallback={<PageLoader />}>
+        <NoFraming />
+      </AppLanguageProvider>
+    ),
+    errorElement: <Error />,
+    children: appRoutes,
+  },
   {
     path: 'forms/:id',
     element: lazyRoute(<GeneratedForm />),

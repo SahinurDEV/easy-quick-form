@@ -13,6 +13,7 @@ import { isAxiosError } from 'axios';
 import { useCookies } from 'react-cookie';
 import { cookieMaxAge } from '../../utils/constants';
 import { getEncryptedData } from '../../utils';
+import { useT } from '../../i18n';
 import { Avatar, AvatarImage, AvatarFallback } from '../ui/Avatar';
 import { UserCircleSvg } from '../../assets/icons/Svgs';
 import AvatarEditorDialog from './AvatarEditorDialog';
@@ -40,6 +41,17 @@ export default function ProfileDetails() {
   const [parent] = useAutoAnimate();
 
   const [dialogOpen, setDialogOpen] = useState(false);
+
+  const { t } = useT();
+  // Messages of the shared schema are English: told apart by kind instead.
+  const nameError = (error?: { type?: string | number; message?: string }) =>
+    !error
+      ? undefined
+      : error.type === 'too_big'
+        ? t('profile.nameTooLong', { max: 30 })
+        : error.type === 'too_small' || error.type === 'invalid_type'
+          ? t('profile.nameRequired')
+          : error.message;
 
   const {
     register,
@@ -73,7 +85,7 @@ export default function ProfileDetails() {
           maxAge: cookieMaxAge,
         });
 
-        toast.success('Profile updated successfully');
+        toast.success(t('profile.updated'));
       },
       onError: err => {
         if (isAxiosError(err)) {
@@ -84,7 +96,7 @@ export default function ProfileDetails() {
                 message: errors[error][0],
               });
 
-          toast.error(err.response?.data?.message || 'Error updating profile');
+          toast.error(err.response?.data?.message || t('profile.updateError'));
         }
       },
     });
@@ -92,8 +104,8 @@ export default function ProfileDetails() {
 
   return (
     <form className="space-y-6" onSubmit={handleSubmit(onSubmit)}>
-      <SubHeading title="Profile Details" />
-      <article className="flex items-center gap-8">
+      <SubHeading title={t('profile.title')} />
+      <article className="flex flex-wrap items-center gap-x-8 gap-y-4">
         {auth.avatar ? (
           <Avatar className="h-20 w-20">
             <AvatarImage src={auth.avatar} />
@@ -107,15 +119,15 @@ export default function ProfileDetails() {
         ) : (
           <UserCircleSvg className="h-20 w-20 text-muted-foreground" />
         )}
-        <div className="flex gap-4">
+        <div className="flex flex-wrap gap-x-4 gap-y-2">
           <AvatarEditorDialog>
             <Button
               type="button"
-              className="cursor-pointer gap-2"
+              className="cursor-pointer gap-2 whitespace-nowrap"
               disabled={isPending}
             >
               <ImagePlusIcon className="h-5 w-5" />
-              <span>Upload New</span>
+              <span>{t('profile.uploadNew')}</span>
             </Button>
           </AvatarEditorDialog>
           <AlertDialog open={dialogOpen} onOpenChange={setDialogOpen}>
@@ -124,19 +136,19 @@ export default function ProfileDetails() {
                 type="button"
                 variant="outline"
                 disabled={isPending}
-                className="gap-2"
+                className="gap-2 whitespace-nowrap"
               >
                 <ImageMinusIcon className="h-5 w-5" />
-                <span>Delete Avatar</span>
+                <span>{t('profile.deleteAvatar')}</span>
               </Button>
             </AlertDialogTrigger>
             <AlertDialogContent>
               <AlertDialogHeader>
-                <AlertDialogTitle>Delete Avatar?</AlertDialogTitle>
+                <AlertDialogTitle>
+                  {t('profile.deleteAvatarTitle')}
+                </AlertDialogTitle>
                 <AlertDialogDescription>
-                  Are you sure you want to delete your profile picture? This
-                  action is irreversible and will permanently remove your
-                  current profile picture.
+                  {t('profile.deleteAvatarDescription')}
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter className="sm:space-x-4">
@@ -164,18 +176,19 @@ export default function ProfileDetails() {
                             },
                           );
 
-                          toast.success('Avatar deleted successfully');
+                          toast.success(t('profile.avatarDeleted'));
                         },
-                        onError: () => toast.error('Failed to delete avatar'),
+                        onError: () =>
+                          toast.error(t('profile.avatarDeleteError')),
                         onSettled: () => setDialogOpen(false),
                       },
                     );
                   }}
                 >
-                  Yes, delete avatar
+                  {t('profile.deleteAvatarConfirm')}
                 </Button>
                 <AlertDialogCancel disabled={isPending}>
-                  Cancel
+                  {t('common.cancel')}
                 </AlertDialogCancel>
               </AlertDialogFooter>
             </AlertDialogContent>
@@ -184,19 +197,19 @@ export default function ProfileDetails() {
       </article>
       <article className="grid grid-cols-[repeat(auto-fit,_minmax(300px,_1fr))] gap-6">
         <InputField
-          label="Full Name"
-          placeholder="Enter your full name"
+          label={t('profile.name')}
+          placeholder={t('profile.namePlaceholder')}
           showRequired
           disabled={isPending}
-          errorMessage={errors.name?.message}
+          errorMessage={nameError(errors.name)}
           {...register('name')}
         />
         <InputField
-          label="Email (Managed by Google)"
+          label={t('profile.email')}
           type="email"
           name="email"
           value={auth.email ?? ''}
-          title="Your email comes from your Google account"
+          title={t('profile.emailHint')}
           readOnly
           disabled
         />
@@ -210,14 +223,14 @@ export default function ProfileDetails() {
             onClick={() => reset()}
             className="border-destructive text-destructive hover:bg-destructive/5 hover:text-destructive"
           >
-            Discard
+            {t('profile.discard')}
           </Button>
         )}
         <Button
           disabled={!isDirty || isPending}
           isLoading={isPending && variables?.name !== undefined}
         >
-          Save Changes
+          {t('profile.save')}
         </Button>
       </div>
     </form>

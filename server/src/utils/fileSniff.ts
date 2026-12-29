@@ -164,7 +164,8 @@ interface UploadCandidate {
   buffer: Buffer;
 }
 
-const notAllowed = (message: string) => new AppError(message, 415);
+const notAllowed = (message: string) =>
+  new AppError(message, 415, undefined, 'UPLOAD_TYPE_NOT_ALLOWED');
 
 /**
  * Validates an uploaded file against the kinds an element allows. Throws an
@@ -188,7 +189,8 @@ export const inspectUpload = (
   if (declaredMimeType !== type.mime)
     throw notAllowed('The file type does not match its extension');
 
-  if (buffer.length === 0) throw new AppError('The file is empty', 400);
+  if (buffer.length === 0)
+    throw new AppError('The file is empty', 400, undefined, 'UPLOAD_EMPTY');
 
   if (sniffMimeType(buffer) !== type.mime)
     throw notAllowed('The file content does not match its type');

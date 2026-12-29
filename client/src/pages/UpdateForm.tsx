@@ -7,11 +7,13 @@ import type { FormType } from '../types';
 import LoadingSvg from '../assets/loading.svg';
 import Error from './Error';
 import { useFormPlaygroundStore } from '../stores/formPlaygroundStore';
+import { useT } from '../i18n';
 
 export default function UpdateForm() {
   const navigate = useNavigate();
   const { id } = useParams();
   const axiosPrivate = useAxiosPrivate();
+  const { t } = useT();
 
   const setFormElements = useFormPlaygroundStore(
     state => state.setFormElements,
@@ -26,7 +28,7 @@ export default function UpdateForm() {
     return (
       <img
         src={LoadingSvg}
-        alt="Loading Spinner"
+        alt={t('common.loading')}
         className="mx-auto mt-8 h-20"
       />
     );
@@ -43,7 +45,7 @@ export default function UpdateForm() {
             className="cursor-pointer text-muted-foreground transition-colors hover:text-foreground"
             onClick={() => navigate('/my-forms')}
           >
-            My Forms
+            {t('nav.myForms')}
           </li>
           <li>
             <ChevronRightIcon className="h-5" />
@@ -52,7 +54,7 @@ export default function UpdateForm() {
           <li>
             <ChevronRightIcon className="h-5" />
           </li>
-          <li>Edit</li>
+          <li>{t('builder.breadcrumbEdit')}</li>
         </ol>
       </nav>
       <CreateForm formType="edit" form={data} />

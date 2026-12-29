@@ -212,7 +212,11 @@ describe('FileUploadField', () => {
     post.mockRejectedValue({
       isAxiosError: true,
       response: {
-        data: { message: 'The file content does not match its type' },
+        status: 415,
+        data: {
+          message: 'The file content does not match its type',
+          code: 'UPLOAD_TYPE_NOT_ALLOWED',
+        },
       },
     });
     renderField();
@@ -221,7 +225,7 @@ describe('FileUploadField', () => {
 
     await vi.waitFor(() =>
       expect(toastError).toHaveBeenCalledWith(
-        'Could not upload "fake.pdf". The file content does not match its type',
+        'Could not upload "fake.pdf". This type of file is not allowed here.',
       ),
     );
     expect(changes).toHaveBeenLastCalledWith([]);

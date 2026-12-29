@@ -224,11 +224,18 @@ describe('public form: closed state', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('shows the server’s reason and reloads the form when a submission is refused', async () => {
+  it('shows the owner’s reason and reloads the form when a submission is refused', async () => {
     axios.post.mockRejectedValue(
       Object.assign(new Error('Request failed'), {
         isAxiosError: true,
-        response: { status: 400, data: { message: 'All seats are taken.' } },
+        response: {
+          status: 400,
+          data: {
+            message: 'All seats are taken.',
+            code: 'FORM_CLOSED',
+            data: { customClosedMessage: 'All seats are taken.' },
+          },
+        },
       }),
     );
     await renderForm(simpleForm);
@@ -375,7 +382,10 @@ describe('public form: Turnstile', () => {
         isAxiosError: true,
         response: {
           status: 503,
-          data: { message: 'The check could not be confirmed right now.' },
+          data: {
+            message: 'The check could not be confirmed right now.',
+            code: 'TURNSTILE_UNAVAILABLE',
+          },
         },
       }),
     );
@@ -388,7 +398,7 @@ describe('public form: Turnstile', () => {
 
     await vi.waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith(
-        'The check could not be confirmed right now.',
+        'The “I am human” check could not be confirmed right now. Your answers were not sent. Please try again in a moment.',
       ),
     );
     await vi.waitFor(() => expect(api.reset).toHaveBeenCalledWith('widget-1'));

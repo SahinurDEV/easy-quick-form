@@ -12,6 +12,7 @@ import { isTurnstileConfigured, turnstileSiteKey } from '../utils/turnstile';
 import {
   afterSubmitSettings,
   DEFAULT_THANK_YOU_MESSAGE,
+  formLanguage,
 } from '../utils/afterSubmit';
 
 /**
@@ -49,6 +50,8 @@ const serialize = async (form: OwnedForm) => {
     defaultThankYouMessage: DEFAULT_THANK_YOU_MESSAGE,
     redirectUrl: afterSubmit.redirectUrl,
     allowAnotherResponse: afterSubmit.allowAnother,
+    // 'auto' (the respondent's browser language) or one language.
+    language: formLanguage(form),
     responseCount: await FormResponse.countDocuments({ form: form._id }),
     // 'inactive', 'date' or 'limit' while the form takes no responses.
     closedReason: await getClosedReason(form),
@@ -84,7 +87,8 @@ export const updateSubmissionSettings = catchAsyncError(
       );
     const { turnstileEnabled, maxResponses, closesAt, closedMessage } =
       result.data;
-    const { thankYouMessage, redirectUrl, allowAnotherResponse } = result.data;
+    const { thankYouMessage, redirectUrl, allowAnotherResponse, language } =
+      result.data;
 
     if (turnstileEnabled && !isTurnstileConfigured())
       return next(
@@ -115,6 +119,7 @@ export const updateSubmissionSettings = catchAsyncError(
         : null;
     if (allowAnotherResponse !== undefined)
       updates['submission.allowAnother'] = allowAnotherResponse;
+    if (language !== undefined) updates['submission.language'] = language;
 
     const form =
       Object.keys(updates).length > 0

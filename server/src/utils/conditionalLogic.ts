@@ -76,9 +76,12 @@ export const applyVisibility = (
         isMissingAnswer(answers.get(id)),
     );
   if (unanswered.length > 0)
-    throw new AppError('Please fill all required fields', 400, {
-      response: unanswered.map(({ id }) => `Element ${id} is required`),
-    });
+    throw new AppError(
+      'Please fill all required fields',
+      400,
+      { response: unanswered.map(({ id }) => `Element ${id} is required`) },
+      'REQUIRED_FIELDS',
+    );
 
   return entries.filter(entry => {
     const { elementId, elementType } = (entry ?? {}) as {

@@ -15,6 +15,7 @@ import LogoutAlertDialog from '../shared/LogoutAlertDialog';
 import { useState } from 'react';
 import { UserCircleSvg } from '../../assets/icons/Svgs';
 import AvatarEditorDialog from '../settings/AvatarEditorDialog';
+import { useT } from '../../i18n';
 
 const UserAvatar = ({ className }: { className?: string }) => {
   const { auth } = useAuth();
@@ -38,6 +39,7 @@ const UserAvatar = ({ className }: { className?: string }) => {
 export default function UserNav() {
   const { auth } = useAuth();
   const [open, setOpen] = useState(false);
+  const { t } = useT();
 
   return (
     <DropdownMenu modal={false} open={open} onOpenChange={setOpen}>
@@ -61,13 +63,13 @@ export default function UserNav() {
             onSelect={e => e.preventDefault()}
           >
             <ImagePlusIcon className="h-5 w-5" />
-            <span>Upload picture</span>
+            <span>{t('nav.uploadPicture')}</span>
           </DropdownMenuItem>
         </AvatarEditorDialog>
         <Link to="/settings">
           <DropdownMenuItem className="gap-2 font-medium">
             <SettingsIcon className="h-5 w-5" />
-            <span>Settings</span>
+            <span>{t('nav.settings')}</span>
           </DropdownMenuItem>
         </Link>
         <LogoutAlertDialog closeHandler={() => setOpen(false)}>
@@ -76,7 +78,7 @@ export default function UserNav() {
             onSelect={e => e.preventDefault()}
           >
             <LogOutIcon className="h-5 w-5" />
-            <span>Log out</span>
+            <span>{t('nav.logOut')}</span>
           </DropdownMenuItem>
         </LogoutAlertDialog>
 

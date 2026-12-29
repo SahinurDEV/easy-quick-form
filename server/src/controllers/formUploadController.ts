@@ -14,7 +14,7 @@ import Form from '../models/formModel';
 import FormUpload from '../models/formUploadModel';
 import User from '../models/userModel';
 import { env } from '../utils/env';
-import { closedMessage, getClosedReason } from '../utils/formAvailability';
+import { closedError, getClosedReason } from '../utils/formAvailability';
 import { inspectUpload, sanitizeFileName } from '../utils/fileSniff';
 import {
   effectiveUploadSettings,
@@ -71,8 +71,7 @@ export const resolveUploadTarget = catchAsyncError(
       return next(new AppError('No form found with that ID', 404));
     // A form that is switched off, past its closing time or full takes no
     // files either: they could never be submitted.
-    if ((await getClosedReason(form)) !== null)
-      return next(new AppError(closedMessage(form), 400));
+    if ((await getClosedReason(form)) !== null) return next(closedError(form));
 
     const element = form.elements.find(
       el => isFileUploadElement(el) && el.id === elementId,
@@ -89,6 +88,8 @@ export const resolveUploadTarget = catchAsyncError(
         new AppError(
           'File uploads are temporarily unavailable. Please try again later.',
           507,
+          undefined,
+          'UPLOADS_UNAVAILABLE',
         ),
       );
 
@@ -107,6 +108,8 @@ const multerMessage = (err: MulterError, settings: UploadSettings) => {
       return new AppError(
         `The file is too large. The limit is ${settings.maxSizeMb} MB.`,
         413,
+        undefined,
+        'UPLOAD_TOO_LARGE',
       );
     case 'LIMIT_FILE_COUNT':
     case 'LIMIT_UNEXPECTED_FILE':
