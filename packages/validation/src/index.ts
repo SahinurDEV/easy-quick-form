@@ -129,6 +129,45 @@ export const formNotificationsSchema = z.object({
     .optional(),
 });
 
+// Per-form submission settings (owner only): spam protection and limits on
+// how many responses a form takes and until when. `null` removes a limit.
+export const FORM_MAX_RESPONSES_LIMIT = 1_000_000;
+export const FORM_CLOSED_MESSAGE_MAX_LENGTH = 500;
+
+export const formSubmissionSettingsSchema = z.object({
+  turnstileEnabled: z.boolean().optional(),
+  maxResponses: z
+    .number()
+    .int('Enter a whole number')
+    .min(1, 'Enter a number of at least 1')
+    .max(
+      FORM_MAX_RESPONSES_LIMIT,
+      `Enter a number up to ${FORM_MAX_RESPONSES_LIMIT}`,
+    )
+    .nullable()
+    .optional(),
+  // An ISO 8601 date and time, e.g. "2027-01-31T17:00:00.000Z".
+  closesAt: z
+    .string()
+    .max(40)
+    .refine(
+      value =>
+        /^\d{4}-\d{2}-\d{2}T/.test(value) && !Number.isNaN(Date.parse(value)),
+      'Enter a valid date and time',
+    )
+    .nullable()
+    .optional(),
+  closedMessage: z
+    .string()
+    .trim()
+    .max(
+      FORM_CLOSED_MESSAGE_MAX_LENGTH,
+      `Keep the message under ${FORM_CLOSED_MESSAGE_MAX_LENGTH} characters`,
+    )
+    .nullable()
+    .optional(),
+});
+
 // ---------------------------------------------------------------------------
 // "File upload" form element
 // ---------------------------------------------------------------------------

@@ -1,8 +1,10 @@
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Link, useParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { isAxiosError } from 'axios';
+import { LockIcon } from 'lucide-react';
 
 import { Button } from '../components/ui/Button';
 import {
@@ -29,6 +31,16 @@ import {
   isUploading,
   uploadedFileIds,
 } from '../utils/fileUpload';
+import TurnstileWidget from '../components/shared/TurnstileWidget';
+
+const DEFAULT_CLOSED_MESSAGE = 'The form is no longer accepting submissions';
+
+type ResponseEntry = {
+  elementId: string;
+  elementType: string;
+  question: string;
+  answer: unknown;
+};
 
 interface Props {
   onClear: () => void;
@@ -73,15 +85,47 @@ export default function GeneratedForm() {
     queryFn: () => axios('/forms/' + id).then(res => res.data.data.form),
   });
 
+  const isClosed = data ? (data.closed ?? !data.isActive) : false;
+  const needsTurnstile = Boolean(data?.turnstileRequired) && !isClosed;
+
+  // Only forms that ask for the challenge fetch the key and load the widget.
+  const { data: siteKey, isError: isConfigError } = useQuery<string | null>({
+    queryKey: ['forms', 'protection-config'],
+    queryFn: () =>
+      axios('/forms/protection-config').then(
+        res => res.data.data.turnstileSiteKey ?? null,
+      ),
+    enabled: needsTurnstile,
+    staleTime: Infinity,
+  });
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
+
+  // Spam traps: a field people never see, and how long the form was on screen.
+  const honeypotRef = useRef<HTMLInputElement>(null);
+  const shownAtRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (data && shownAtRef.current === null)
+      shownAtRef.current = performance.now();
+  }, [data]);
+
+  const queryClient = useQueryClient();
   const mutation = useMutation({
-    mutationFn: (
-      response: {
-        elementId: string;
-        elementType: string;
-        question: string;
-        answer: unknown;
-      }[],
-    ) => axios.post('/forms/' + id + '/responses', { response }),
+    mutationFn: (response: ResponseEntry[]) =>
+      axios.post('/forms/' + id + '/responses', {
+        response,
+        website: honeypotRef.current?.value ?? '',
+        elapsedMs: Math.round(
+          performance.now() - (shownAtRef.current ?? performance.now()),
+        ),
+        ...(turnstileToken ? { turnstileToken } : {}),
+      }),
+    onSettled: () => {
+      // A Turnstile token is good for one request, whatever its outcome.
+      if (!needsTurnstile) return;
+      setTurnstileToken(null);
+      setTurnstileResetKey(key => key + 1);
+    },
     onSuccess: () => {
       toast.success('Form submitted successfully');
       // An uploaded file belongs to one response, so it can't be sent again.
@@ -89,7 +133,19 @@ export default function GeneratedForm() {
         if (type === FILE_UPLOAD_ELEMENT_TYPE) form.setValue(id, []);
       });
     },
-    onError: () => toast.error('Error submitting form'),
+    onError: error => {
+      const message = isAxiosError(error)
+        ? (error.response?.data as { message?: unknown } | undefined)?.message
+        : undefined;
+      toast.error(
+        typeof message === 'string' && message
+          ? message
+          : 'Error submitting form',
+      );
+      // The form may have closed while it was being filled in.
+      if (isAxiosError(error) && error.response?.status === 400)
+        queryClient.invalidateQueries({ queryKey: ['forms', id] });
+    },
   });
 
   useTitle(data?.name || 'Easy Quick Form');
@@ -143,6 +199,11 @@ export default function GeneratedForm() {
               : (values[id] ?? null),
       }));
 
+    if (needsTurnstile && !turnstileToken) {
+      toast.error('Please complete the “I am human” check first');
+      return;
+    }
+
     mutation.mutate(response);
   };
 
@@ -161,16 +222,17 @@ export default function GeneratedForm() {
             </Link>
             <div className="flex items-center gap-6">
               <ThemeToggle />
-              <ClearFormButton
-                disabled={isPending || mutation.isPending}
-                onClear={() => form.reset()}
-              />
-              <Button
-                disabled={isPending || !data?.isActive}
-                isLoading={mutation.isPending}
-              >
-                Submit Form
-              </Button>
+              {isClosed ? null : (
+                <>
+                  <ClearFormButton
+                    disabled={isPending || mutation.isPending}
+                    onClear={() => form.reset()}
+                  />
+                  <Button disabled={isPending} isLoading={mutation.isPending}>
+                    Submit Form
+                  </Button>
+                </>
+              )}
             </div>
           </div>
         </header>
@@ -184,8 +246,45 @@ export default function GeneratedForm() {
           <div className="mt-24">
             <Error fullScreen={false} />
           </div>
+        ) : isClosed ? (
+          <main className="mx-auto mt-16 h-full w-full max-w-[720px] p-5">
+            <section
+              role="status"
+              className="flex flex-col items-center gap-4 rounded-md border border-border bg-background px-5 py-12 text-center text-foreground"
+            >
+              <LockIcon
+                aria-hidden="true"
+                className="h-10 w-10 text-muted-foreground"
+              />
+              <h2 className="text-2xl font-medium">{data.name}</h2>
+              <p className="max-w-prose whitespace-pre-line break-words text-muted-foreground">
+                {data.closedMessage || DEFAULT_CLOSED_MESSAGE}
+              </p>
+            </section>
+          </main>
         ) : (
           <main className="mx-auto mt-16 h-full w-full max-w-[720px] p-5">
+            {/* Not for people: hidden from sight, the keyboard and screen
+                readers. Bots that fill in every field give themselves away. */}
+            <div
+              aria-hidden="true"
+              className="absolute -left-[9999px] h-px w-px overflow-hidden"
+            >
+              <label htmlFor="eqf-website">Leave this field empty</label>
+              <input
+                ref={honeypotRef}
+                id="eqf-website"
+                name="website"
+                type="text"
+                tabIndex={-1}
+                autoComplete="off"
+                defaultValue=""
+                data-1p-ignore
+                data-lpignore="true"
+                data-bwignore
+                data-form-type="other"
+              />
+            </div>
             <ul className="space-y-5">
               <li className="rounded-md bg-background px-5 py-3 text-2xl font-medium">
                 {data.name}
@@ -209,22 +308,28 @@ export default function GeneratedForm() {
                   />
                 </li>
               ))}
-              {data.isActive ? null : (
-                <li className="text-sm font-medium text-rose-700">
-                  * Note: The status of this form is closed.
+              {needsTurnstile ? (
+                <li>
+                  {siteKey ? (
+                    <TurnstileWidget
+                      siteKey={siteKey}
+                      onToken={setTurnstileToken}
+                      resetKey={turnstileResetKey}
+                    />
+                  ) : siteKey === null || isConfigError ? (
+                    <p role="alert" className="text-sm text-destructive">
+                      The “I am human” check could not be loaded. Please reload
+                      the page.
+                    </p>
+                  ) : null}
                 </li>
-              )}
+              ) : null}
               <li className="flex justify-between">
                 <ClearFormButton
                   onClear={() => form.reset()}
                   disabled={mutation.isPending}
                 />
-                <Button
-                  disabled={!data.isActive}
-                  isLoading={mutation.isPending}
-                >
-                  Submit Form
-                </Button>
+                <Button isLoading={mutation.isPending}>Submit Form</Button>
               </li>
             </ul>
           </main>

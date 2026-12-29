@@ -8,6 +8,7 @@ import {
   FilesIcon,
   CopyIcon,
   BellIcon,
+  ShieldCheckIcon,
 } from 'lucide-react';
 
 import { Button } from '@/components/ui/Button';
@@ -33,6 +34,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import ResponsesDialog from './ResponsesDialog';
 import NotificationsDialog from './NotificationsDialog';
+import SubmissionSettingsDialog from './SubmissionSettingsDialog';
 
 export default function DataTableRowActions({ formId }: { formId: string }) {
   const [open, setOpen] = useState(false);
@@ -76,7 +78,7 @@ export default function DataTableRowActions({ formId }: { formId: string }) {
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="end"
-        className="w-[160px]"
+        className="w-[190px]"
         onClick={e => e.stopPropagation()}
       >
         <DropdownMenuLabel>Actions</DropdownMenuLabel>
@@ -117,6 +119,18 @@ export default function DataTableRowActions({ formId }: { formId: string }) {
             <span>Notifications</span>
           </DropdownMenuItem>
         </NotificationsDialog>
+        <SubmissionSettingsDialog
+          formId={formId}
+          closeHandler={() => setOpen(false)}
+        >
+          <DropdownMenuItem
+            className="flex items-center gap-2"
+            onSelect={e => e.preventDefault()}
+          >
+            <ShieldCheckIcon className="h-4 w-4 text-muted-foreground" />
+            <span>Limits &amp; protection</span>
+          </DropdownMenuItem>
+        </SubmissionSettingsDialog>
         <DropdownMenuItem
           className="flex items-center gap-2"
           onClick={() => navigate(formId + '/edit')}
