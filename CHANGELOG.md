@@ -61,6 +61,11 @@ All notable changes to this project are documented here. The format follows
   the deprecated `new: true`, so the Mongoose deprecation warning is gone (#103).
 - Client: the combobox search matches option labels, so typing an option's text finds it
   (it used to search the hidden option ids).
+- Client: element labels, rich-text answers and the responses dialog are readable in the
+  dark theme (the editors now use `dark:prose-invert`). The label editor's bubble menu uses
+  theme colours, so an active Bold/Italic/… toggle no longer shows as a blank white square,
+  and the rich-text block type select no longer logs a "changing from controlled to
+  uncontrolled" warning inside a code block.
 
 ## [1.0.0] - 2026-11-18
 
