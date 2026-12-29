@@ -11,6 +11,7 @@ export interface FormResponse {
   response: ResponseEntry[];
 }
 
+const PAGE_BREAK_ELEMENT_TYPE = 'page-break';
 const SUBMITTED_AT_HEADER = 'Submitted At';
 const NUMERIC_PATTERN = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/;
 
@@ -156,6 +157,8 @@ export function responsesToTable(
     const entries = Array.isArray(response.response) ? response.response : [];
 
     for (const entry of entries) {
+      // A page break separates steps; it was never a question.
+      if (entry.elementType === PAGE_BREAK_ELEMENT_TYPE) continue;
       const header = questionToHeader(entry.question, entry.elementType);
       const key = `${entry.elementType ?? ''}|${header}`;
       // The same question can occur twice in one form; the n-th

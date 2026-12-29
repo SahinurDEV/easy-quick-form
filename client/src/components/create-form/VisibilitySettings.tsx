@@ -19,6 +19,7 @@ import {
   canBeVisibilitySource,
   labelText,
 } from '../../utils/conditionalLogic';
+import { PAGE_BREAK_ELEMENT_TYPE } from '../../utils/steps';
 import { Button } from '../ui/Button';
 import { Checkbox } from '../ui/Checkbox';
 import Input from '../ui/Input';
@@ -60,6 +61,9 @@ export default function VisibilitySettings({ formElement }: Props) {
   const { id, type, visibility } = formElement;
   const formElements = useFormPlaygroundStore(state => state.formElements);
   const setVisibility = useFormPlaygroundStore(state => state.setVisibility);
+
+  // A page break is not shown or hidden: it only separates steps.
+  if (type === PAGE_BREAK_ELEMENT_TYPE) return null;
 
   const index = formElements.findIndex(element => element.id === id);
   const sources = formElements

@@ -7,6 +7,8 @@ import {
   formTemplates,
 } from './formTemplates';
 import { useFormPlaygroundStore } from '../stores/formPlaygroundStore';
+import { FILE_UPLOAD_DEFAULT_SETTINGS } from './fileUpload';
+import { splitIntoSteps } from './steps';
 
 const allIds = (elements: ReturnType<typeof createTemplateElements>) =>
   elements.flatMap(({ id, options }) => [
@@ -15,9 +17,15 @@ const allIds = (elements: ReturnType<typeof createTemplateElements>) =>
   ]);
 
 describe('form templates data', () => {
-  it('offers the four starter templates with unique ids', () => {
+  it('offers the five starter templates with unique ids', () => {
     const ids = formTemplates.map(({ id }) => id);
-    expect(ids).toEqual(['contact', 'feedback', 'event-registration', 'quiz']);
+    expect(ids).toEqual([
+      'contact',
+      'feedback',
+      'event-registration',
+      'quiz',
+      'job-application',
+    ]);
     expect(new Set(ids).size).toBe(ids.length);
   });
 
@@ -39,6 +47,47 @@ describe('form templates data', () => {
       if (NON_REQUIRABLE_ELEMENT_TYPES.includes(type))
         expect(required ?? false).toBe(false);
     }
+  });
+});
+
+describe('the multi-step template', () => {
+  const template = formTemplates.find(({ id }) => id === 'job-application')!;
+
+  it('is split into three titled steps, each with questions', () => {
+    const steps = splitIntoSteps(createTemplateElements(template));
+
+    expect(steps.map(({ title }) => title)).toEqual([
+      'About you',
+      'Your experience',
+      'Last details',
+    ]);
+    for (const step of steps)
+      expect(
+        step.elements.some(
+          ({ type }) => !NON_REQUIRABLE_ELEMENT_TYPES.includes(type),
+        ),
+      ).toBe(true);
+  });
+
+  it('gives its file upload question the settings the server asks for', () => {
+    const upload = createTemplateElements(template).find(
+      ({ type }) => type === 'file-upload',
+    );
+    expect(upload?.fileUpload).toEqual(FILE_UPLOAD_DEFAULT_SETTINGS);
+    // Other elements carry none.
+    expect(
+      createTemplateElements(template).filter(element => element.fileUpload),
+    ).toHaveLength(1);
+  });
+
+  it('is the only template with page breaks', () => {
+    expect(
+      formTemplates
+        .filter(({ elements }) =>
+          elements.some(({ type }) => type === 'page-break'),
+        )
+        .map(({ id }) => id),
+    ).toEqual(['job-application']);
   });
 });
 

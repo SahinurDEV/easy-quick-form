@@ -7,7 +7,7 @@ import type { FormElementsType } from '@form-builder/validation/types';
 import { FILE_UPLOAD_ELEMENT_TYPE, uploadedFileIds } from './fileUpload';
 
 /** Element types that only lay the form out and take no answer. */
-export const LAYOUT_ELEMENT_TYPES = ['heading', 'description'];
+export const LAYOUT_ELEMENT_TYPES = ['heading', 'description', 'page-break'];
 
 /** The value of a form field nobody has touched. */
 export const emptyFieldValue = (type: string): unknown =>

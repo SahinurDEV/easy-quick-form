@@ -8,6 +8,17 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Multi-step forms.** A new **Page Break** element (Layout Elements) splits a form
+  into steps; its text is the optional title of the step it starts. The form page then
+  shows one step at a time with Back and Next, "Step 2 of 4" and a progress bar, checks
+  only the current step on Next and puts the cursor on the question that is missing,
+  moves the focus to the step heading when the step changes, keeps the answers in both
+  directions and submits on the last step, where the Turnstile check also sits. Steps
+  whose questions are all hidden by conditional logic are skipped. Page breaks are
+  stored as elements of type `page-break`; the server never requires or stores an
+  answer for one, and they do not appear in the summary, the table or the CSV export.
+  Forms without page breaks are unchanged. The new "Job application in 3 steps"
+  template shows it. See "Multi-step forms" in the README.
 - **Conditional logic.** Every element in the builder can get a rule, "Show this question
   when [earlier question] [comparison] [value]", with comparisons that fit the earlier
   question: is / is not / is any of (multi-choice, dropdown, combobox), includes

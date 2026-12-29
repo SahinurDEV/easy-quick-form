@@ -33,6 +33,8 @@ import {
 import { RadioGroup, RadioGroupItem } from '../ui/RadioGroup';
 import { Combobox } from '../ui/Combobox';
 import type { ControllerRenderProps, FieldValues } from 'react-hook-form';
+import { PAGE_BREAK_ELEMENT_TYPE } from '../../utils/steps';
+import { labelText } from '../../utils/conditionalLogic';
 
 const animateLayoutChanges: AnimateLayoutChanges = args => {
   const { isSorting, wasDragging } = args;
@@ -74,11 +76,31 @@ export default function FormElementCard({
     transition,
   };
 
+  // In the builder's preview a page break is a line between two steps. The
+  // form page never renders one: it shows the steps one at a time.
+  if (type === PAGE_BREAK_ELEMENT_TYPE && isView)
+    return (
+      <div
+        role="separator"
+        className="flex items-center gap-3 text-sm text-muted-foreground"
+      >
+        <span className="h-px flex-grow bg-border" />
+        <span className="break-words">
+          Next step{labelText(label) ? `: ${labelText(label)}` : ''}
+        </span>
+        <span className="h-px flex-grow bg-border" />
+      </div>
+    );
+
   return (
     <article
       className={`relative flex gap-2 rounded-md bg-card py-3 shadow ${
         isDragging ? 'z-10' : ''
-      } ${isView ? 'px-5' : 'pl-2 pr-4'}`}
+      } ${isView ? 'px-5' : 'pl-2 pr-4'} ${
+        type === PAGE_BREAK_ELEMENT_TYPE
+          ? 'border-t-2 border-dashed border-primary'
+          : ''
+      }`}
       ref={setNodeRef}
       style={cardStyle}
     >
@@ -115,9 +137,11 @@ export default function FormElementCard({
             ) : null}
             <BubbleMenuEditor
               placeholder={
-                ['heading', 'description'].includes(type)
-                  ? label
-                  : 'Question or Text'
+                type === PAGE_BREAK_ELEMENT_TYPE
+                  ? 'Step title (optional)'
+                  : ['heading', 'description'].includes(type)
+                    ? label
+                    : 'Question or Text'
               }
               content={label}
               updateHandler={html => {
@@ -128,9 +152,13 @@ export default function FormElementCard({
           </div>
           {isView ? null : (
             <div className="flex items-center">
-              {['heading', 'description', 'switch', 'checkbox'].includes(
-                type,
-              ) ? null : (
+              {[
+                'heading',
+                'description',
+                'switch',
+                'checkbox',
+                PAGE_BREAK_ELEMENT_TYPE,
+              ].includes(type) ? null : (
                 <div className="flex items-center gap-2">
                   <Switch
                     id={'required-' + id}
@@ -263,6 +291,11 @@ export default function FormElementCard({
             value={field?.value ?? ''}
             onChange={field?.onChange}
           />
+        ) : type === PAGE_BREAK_ELEMENT_TYPE ? (
+          <p className="text-sm text-muted-foreground">
+            Page break: everything below starts a new step. People answer one
+            step at a time, with Back and Next.
+          </p>
         ) : type === 'file-upload' && !isView ? (
           <FileUploadSettings formElement={formElement} />
         ) : type === 'file-upload' ? (

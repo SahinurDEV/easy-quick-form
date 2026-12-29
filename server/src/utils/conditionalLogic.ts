@@ -1,4 +1,5 @@
 import {
+  PAGE_BREAK_ELEMENT_TYPE,
   answersByElementId,
   getVisibleElementIds,
   isMissingAnswer,
@@ -7,7 +8,8 @@ import {
 import type { FormElementsType } from '@form-builder/validation/types';
 import AppError from './appError';
 
-const LAYOUT_TYPES = ['heading', 'description'];
+/** Elements that lay the form out and take no answer. */
+const LAYOUT_TYPES = ['heading', 'description', PAGE_BREAK_ELEMENT_TYPE];
 
 const isElement = (element: unknown): element is FormElementsType =>
   typeof element === 'object' &&
@@ -23,6 +25,9 @@ const isElement = (element: unknown): element is FormElementsType =>
 export const prepareVisibility = (element: unknown): unknown => {
   if (typeof element !== 'object' || element === null) return element;
   const { visibility, ...rest } = element as Record<string, unknown>;
+  // A page break only separates steps: it can't be required or conditional.
+  if (rest.type === PAGE_BREAK_ELEMENT_TYPE)
+    return { ...rest, required: false };
   if (visibility === undefined || visibility === null) return rest;
 
   const rule = parseVisibilityRule(visibility);
@@ -43,7 +48,9 @@ export const prepareVisibility = (element: unknown): unknown => {
  *   dropped (a client can't store an answer to a question it was not asked),
  * - every question that is visible and required must have an answer.
  *
- * Entries that name no element of the form are passed through untouched.
+ * Page breaks are not questions: whatever is submitted for one is dropped.
+ * Other entries that name no element of the form are passed through
+ * untouched.
  */
 export const applyVisibility = (
   entries: unknown[],
@@ -52,6 +59,12 @@ export const applyVisibility = (
   const answers = answersByElementId(entries);
   const visible = getVisibleElementIds(elements, answers);
   const known = new Set(elements.filter(isElement).map(element => element.id));
+  const pageBreaks = new Set(
+    elements
+      .filter(isElement)
+      .filter(({ type }) => type === PAGE_BREAK_ELEMENT_TYPE)
+      .map(({ id }) => id),
+  );
 
   const unanswered = elements
     .filter(isElement)
@@ -68,7 +81,15 @@ export const applyVisibility = (
     });
 
   return entries.filter(entry => {
-    const elementId = (entry as { elementId?: unknown } | null)?.elementId;
+    const { elementId, elementType } = (entry ?? {}) as {
+      elementId?: unknown;
+      elementType?: unknown;
+    };
+    if (
+      elementType === PAGE_BREAK_ELEMENT_TYPE ||
+      (typeof elementId === 'string' && pageBreaks.has(elementId))
+    )
+      return false;
     return (
       typeof elementId !== 'string' ||
       !known.has(elementId) ||

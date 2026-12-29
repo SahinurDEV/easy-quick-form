@@ -88,6 +88,7 @@ for the full setup without Docker.
 - 🧩 **Embed forms** in your own site with an auto-resizing `<iframe>`, and choose a thank-you message or a redirect after submitting (see [Embedding a form](#embedding-a-form)).
 - 🧰 Rich form elements — WYSIWYG editor, calendar, date-range picker, and more.
 - 🔀 **Conditional logic**: show a question only when earlier answers call for it, checked again by the server (see [Conditional logic](#conditional-logic)).
+- 🪜 **Multi-step forms**: a Page Break element splits a form into steps with Back / Next and a progress bar (see [Multi-step forms](#multi-step-forms)).
 - 📎 **File upload** element: respondents attach images, PDFs or documents; only the form owner can download them (see [File uploads](#file-uploads)).
 - 🪵 Centralized error logging and consistent error handling / user feedback.
 
@@ -240,6 +241,32 @@ to show this**:
 "Is not" and "≠" are true while nothing has been picked or typed yet. Dates are compared
 by the day the respondent picked; for respondents in time zones beyond UTC−10 or UTC+13
 that day can be off by one.
+
+### Multi-step forms
+
+Drag a **Page Break** (under _Layout Elements_) between two questions to split a form
+into steps. Everything below a page break is the next step, and the text you type into
+the page break is the title of that step (optional). A page break above the first
+question only gives the first step a title.
+
+On the form page people then answer one step at a time:
+
+- a progress line ("Step 2 of 4", the step title and a bar) and **Back** / **Next**
+  buttons; **Submit Form** is on the last step only;
+- **Next** checks the required questions of the current step only, says which one is
+  missing and puts the cursor there; **Back** never checks anything, and answers are kept
+  in both directions;
+- when the step changes, the focus moves to the step heading, so keyboard and screen
+  reader users land at the top of the new step;
+- a step whose questions are all hidden by [conditional logic](#conditional-logic) is
+  skipped, forwards and backwards, and not counted in "Step 2 of 4";
+- file uploads stay attached when you move between steps (the form waits for a running
+  upload before it leaves the step), the Turnstile check appears on the last step, and an
+  embedded form reports its new height when the step changes.
+
+A page break is never a question: it is not part of a response and does not appear in the
+summary, the table or the CSV export. Forms without page breaks look and work as before.
+The **Job application in 3 steps** template is a ready-made example.
 
 ### Viewing responses
 

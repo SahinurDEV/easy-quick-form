@@ -47,12 +47,37 @@ import {
   safeRedirectUrl,
   type EmbedHeightMessage,
 } from '../utils/embed';
+import { isStepSkipped, splitIntoSteps } from '../utils/steps';
 import { cn } from '../lib/utils';
 
 const DEFAULT_CLOSED_MESSAGE = 'The form is no longer accepting submissions';
 const DEFAULT_THANK_YOU_MESSAGE = 'Your response has been recorded.';
 /** How long the destination is shown before the redirect. */
 const REDIRECT_DELAY_MS = 1500;
+
+const REQUIRED_MESSAGE = 'Please fill all required fields';
+const UPLOADING_MESSAGE = 'Please wait until your files are uploaded';
+
+/** The first of these elements that keeps the form from going on, if any. */
+const findProblem = (
+  elements: FormElementsType[],
+  values: Record<string, unknown>,
+): { id: string; message: string } | null => {
+  for (const { id, required, type } of elements) {
+    const value = values[id];
+    if (type === FILE_UPLOAD_ELEMENT_TYPE && isUploading(value))
+      return { id, message: UPLOADING_MESSAGE };
+    if (
+      required &&
+      (!value ||
+        (type === 'checklist' && (value as unknown[]).length === 0) ||
+        (type === FILE_UPLOAD_ELEMENT_TYPE &&
+          uploadedFileIds(value).length === 0))
+    )
+      return { id, message: REQUIRED_MESSAGE };
+  }
+  return null;
+};
 
 type ResponseEntry = {
   elementId: string;
@@ -106,6 +131,13 @@ export default function GeneratedForm() {
     () => searchParams.get('embed') === '1' || isFramed(),
   );
   const [submitted, setSubmitted] = useState(false);
+  // A form with page breaks shows one step at a time: this is the one.
+  const [stepIndex, setStepIndex] = useState(0);
+  // The question that stopped "Next", named under it until it is answered.
+  const [invalid, setInvalid] = useState<{
+    id: string;
+    message: string;
+  } | null>(null);
   const rootRef = useRef<HTMLFormElement>(null);
 
   const { data, isPending, isError } = useQuery<FormType>({
@@ -158,6 +190,7 @@ export default function GeneratedForm() {
       // The answers are gone from the page: an uploaded file belongs to one
       // response, and "Submit another response" starts from an empty form.
       form.reset();
+      setStepIndex(0);
       setSubmitted(true);
     },
     onError: error => {
@@ -194,6 +227,7 @@ export default function GeneratedForm() {
 
   const submitAnother = () => {
     shownAtRef.current = performance.now();
+    setStepIndex(0);
     setSubmitted(false);
   };
 
@@ -252,6 +286,8 @@ export default function GeneratedForm() {
     const { elements } = data;
     const update = (values: Record<string, unknown>) => {
       const ids = visibleElementIds(elements, values);
+      // Whatever was wrong may have been put right.
+      setInvalid(null);
       setVisibility(current =>
         current?.elements === elements &&
         current.ids.size === ids.size &&
@@ -271,9 +307,97 @@ export default function GeneratedForm() {
         : visibleElementIds(data?.elements ?? [], form.getValues()),
     [visibility, data, form],
   );
-  const visibleElements = (data?.elements ?? []).filter(({ id }) =>
-    visibleIds.has(id),
-  );
+
+  // Steps: a form with page breaks shows one step at a time. Steps that
+  // conditional logic leaves empty are passed over in both directions.
+  const steps = useMemo(() => splitIntoSteps(data?.elements ?? []), [data]);
+  const isMultiStep = steps.length > 1;
+  const shownSteps = steps.filter(step => !isStepSkipped(step, visibleIds));
+  const currentStep =
+    shownSteps.find(step => step.index >= stepIndex) ??
+    shownSteps[shownSteps.length - 1];
+  const position = currentStep ? shownSteps.indexOf(currentStep) : 0;
+  const isLastStep = !isMultiStep || position >= shownSteps.length - 1;
+  const visibleElements = (
+    (isMultiStep ? currentStep : steps[0])?.elements ?? []
+  ).filter(({ id }) => visibleIds.has(id));
+
+  // Keyboard and screen reader users are taken along: to the heading of the
+  // step they arrive on, or to the question that still needs an answer.
+  const stepHeadingRef = useRef<HTMLHeadingElement>(null);
+  const [focusRequest, setFocusRequest] = useState<{
+    target: 'heading' | { question: string };
+  } | null>(null);
+  useEffect(() => {
+    if (!focusRequest) return;
+    const { target } = focusRequest;
+    if (target === 'heading') {
+      // Past the fixed header of the page, which the heading would end under.
+      if (!embedded) window.scrollTo?.({ top: 0 });
+      stepHeadingRef.current?.focus();
+      return;
+    }
+    const question = [
+      ...(rootRef.current?.querySelectorAll<HTMLElement>('[data-question]') ??
+        []),
+    ].find(item => item.dataset.question === target.question);
+    const control = question?.querySelector<HTMLElement>(
+      'input:not([type="hidden"]):not([disabled]), textarea:not([disabled]), button:not([disabled]), [contenteditable="true"]',
+    );
+    question?.scrollIntoView?.({ block: 'center' });
+    control?.focus({ preventScroll: true });
+  }, [focusRequest, embedded]);
+
+  const goToStep = (index: number) => {
+    setInvalid(null);
+    setStepIndex(index);
+    setFocusRequest({ target: 'heading' });
+  };
+
+  /** Stops at a problem: says what it is, where, and puts the cursor there. */
+  const showProblem = (problem: { id: string; message: string }) => {
+    toast.error(problem.message);
+    if (!isMultiStep) return;
+    const step = steps.find(({ elements }) =>
+      elements.some(({ id }) => id === problem.id),
+    );
+    if (step) setStepIndex(step.index);
+    setInvalid(problem);
+    setFocusRequest({ target: { question: problem.id } });
+  };
+
+  const goNext = () => {
+    if (!data || !currentStep) return;
+    const values = form.getValues();
+    const shown = visibleElementIds(data.elements, values);
+    // Only this step is checked; the ones before it were on their "Next".
+    const problem = findProblem(
+      currentStep.elements.filter(({ id }) => shown.has(id)),
+      values,
+    );
+    if (problem) return showProblem(problem);
+    const next = shownSteps[position + 1];
+    if (next) goToStep(next.index);
+  };
+
+  const goBack = () => {
+    if (!currentStep) return;
+    // An upload that is still running would lose its place on the page.
+    const uploading = currentStep.elements.find(
+      ({ id, type }) =>
+        type === FILE_UPLOAD_ELEMENT_TYPE && isUploading(form.getValues(id)),
+    );
+    if (uploading)
+      return showProblem({ id: uploading.id, message: UPLOADING_MESSAGE });
+    const previous = shownSteps[position - 1];
+    if (previous) goToStep(previous.index);
+  };
+
+  const clearForm = () => {
+    form.reset();
+    setInvalid(null);
+    setStepIndex(0);
+  };
 
   // A question that gets hidden loses its answer: coming back, it is empty,
   // and nothing of it is submitted.
@@ -287,26 +411,15 @@ export default function GeneratedForm() {
   const onSubmit = (values: { [x: string]: string }) => {
     if (!data) return;
 
+    // Only the last step submits; anything else that gets here moves on.
+    if (!isLastStep) return goNext();
+
     // Hidden questions are not checked and not sent.
     const shown = visibleElementIds(data.elements, values);
     const elements = data.elements.filter(({ id }) => shown.has(id));
 
-    for (const { id, required, type } of elements) {
-      if (type === FILE_UPLOAD_ELEMENT_TYPE && isUploading(values[id])) {
-        toast.error('Please wait until your files are uploaded');
-        return;
-      }
-      if (
-        required &&
-        (!values[id] ||
-          (type === 'checklist' && values[id].length === 0) ||
-          (type === FILE_UPLOAD_ELEMENT_TYPE &&
-            uploadedFileIds(values[id]).length === 0))
-      ) {
-        toast.error('Please fill all required fields');
-        return;
-      }
-    }
+    const problem = findProblem(elements, values);
+    if (problem) return showProblem(problem);
 
     const response = elements
       .filter(({ type }) => !LAYOUT_ELEMENT_TYPES.includes(type))
@@ -339,6 +452,22 @@ export default function GeneratedForm() {
           embedded ? 'bg-transparent' : 'min-h-[100dvh] bg-muted',
         )}
         onSubmit={form.handleSubmit(onSubmit)}
+        onKeyDown={event => {
+          // Enter in a field of an earlier step moves on, like "Next". (A
+          // step has no submit button, so the browser would do nothing.)
+          if (
+            event.key !== 'Enter' ||
+            isLastStep ||
+            event.nativeEvent.isComposing ||
+            !(event.target instanceof HTMLInputElement) ||
+            ['checkbox', 'radio', 'file', 'button', 'submit'].includes(
+              event.target.type,
+            )
+          )
+            return;
+          event.preventDefault();
+          goNext();
+        }}
       >
         {embedded ? null : (
           <header className="fixed left-0 right-0 top-0 z-30 border-b bg-background/80 backdrop-blur-sm">
@@ -354,11 +483,17 @@ export default function GeneratedForm() {
                   <>
                     <ClearFormButton
                       disabled={isPending || mutation.isPending}
-                      onClear={() => form.reset()}
+                      onClear={clearForm}
                     />
-                    <Button disabled={isPending} isLoading={mutation.isPending}>
-                      Submit Form
-                    </Button>
+                    {/* Submitting belongs to the last step. */}
+                    {isLastStep ? (
+                      <Button
+                        disabled={isPending}
+                        isLoading={mutation.isPending}
+                      >
+                        Submit Form
+                      </Button>
+                    ) : null}
                   </>
                 )}
               </div>
@@ -467,8 +602,42 @@ export default function GeneratedForm() {
               <li className="rounded-md bg-background px-5 py-3 text-2xl font-medium">
                 {data.name}
               </li>
+              {isMultiStep ? (
+                <li className="rounded-md bg-background px-5 py-4">
+                  <h2
+                    ref={stepHeadingRef}
+                    tabIndex={-1}
+                    className="scroll-mt-20 outline-none"
+                  >
+                    <span className="block text-sm text-muted-foreground">
+                      Step {position + 1} of {shownSteps.length}
+                    </span>
+                    {currentStep?.title ? (
+                      <span className="block break-words pt-1 text-lg font-medium text-foreground">
+                        {currentStep.title}
+                      </span>
+                    ) : null}
+                  </h2>
+                  <div
+                    role="progressbar"
+                    aria-label="Progress"
+                    aria-valuemin={0}
+                    aria-valuemax={shownSteps.length}
+                    aria-valuenow={position + 1}
+                    aria-valuetext={`Step ${position + 1} of ${shownSteps.length}`}
+                    className="mt-3 h-2 overflow-hidden rounded-full bg-muted"
+                  >
+                    <div
+                      className="h-full rounded-full bg-primary transition-[width] duration-200"
+                      style={{
+                        width: `${((position + 1) / shownSteps.length) * 100}%`,
+                      }}
+                    />
+                  </div>
+                </li>
+              ) : null}
               {visibleElements.map(element => (
-                <li key={element.id}>
+                <li key={element.id} data-question={element.id}>
                   <FormField
                     control={form.control}
                     name={element.id}
@@ -484,9 +653,20 @@ export default function GeneratedForm() {
                       </FormItem>
                     )}
                   />
+                  {invalid?.id === element.id ? (
+                    <p
+                      role="alert"
+                      className="px-1 pt-2 text-sm text-destructive"
+                    >
+                      {invalid.message === REQUIRED_MESSAGE
+                        ? 'This question needs an answer before you go on.'
+                        : invalid.message}
+                    </p>
+                  ) : null}
                 </li>
               ))}
-              {needsTurnstile ? (
+              {/* The check is for submitting, so it waits on the last step. */}
+              {needsTurnstile && isLastStep ? (
                 <li>
                   {siteKey ? (
                     <TurnstileWidget
@@ -502,12 +682,35 @@ export default function GeneratedForm() {
                   ) : null}
                 </li>
               ) : null}
-              <li className="flex justify-between">
-                <ClearFormButton
-                  onClear={() => form.reset()}
-                  disabled={mutation.isPending}
-                />
-                <Button isLoading={mutation.isPending}>Submit Form</Button>
+              <li className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  {isMultiStep && position > 0 ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="bg-background"
+                      disabled={mutation.isPending}
+                      onClick={goBack}
+                    >
+                      Back
+                    </Button>
+                  ) : null}
+                  <ClearFormButton
+                    onClear={clearForm}
+                    disabled={mutation.isPending}
+                  />
+                </div>
+                {/* Keys keep "Next" and "Submit" apart: one button turning
+                    into the other mid-click would submit the form. */}
+                {isLastStep ? (
+                  <Button key="submit" isLoading={mutation.isPending}>
+                    Submit Form
+                  </Button>
+                ) : (
+                  <Button key="next" type="button" onClick={goNext}>
+                    Next
+                  </Button>
+                )}
               </li>
             </ul>
           </main>

@@ -273,7 +273,9 @@ export default function ResponsesDialog({
                 {data[responseNum - 1].response.map(
                   ({ answer, _id, elementType, question }) =>
                     answer !== undefined &&
-                    answer !== null && (
+                    answer !== null &&
+                    // A page break separates steps; it was never a question.
+                    elementType !== 'page-break' && (
                       <li key={_id} className="space-y-1">
                         <BubbleMenuEditor readOnly content={question} />
                         <div className="rounded-md border px-2 py-1 text-[15px]">
