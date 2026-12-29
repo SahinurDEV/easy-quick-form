@@ -391,6 +391,10 @@ describe('Submission settings: access and validation', () => {
       closesAt: null,
       closedMessage: null,
       defaultClosedMessage: 'The form is no longer accepting submissions',
+      thankYouMessage: null,
+      defaultThankYouMessage: 'Your response has been recorded.',
+      redirectUrl: null,
+      allowAnotherResponse: true,
       responseCount: 0,
       closedReason: null,
     });

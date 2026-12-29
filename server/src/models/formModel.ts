@@ -16,6 +16,12 @@ export interface IFormSubmissionSettings {
   closesAt?: Date | null;
   /** Shown to visitors instead of the questions once the form is closed. */
   closedMessage?: string | null;
+  /** Shown after a response was submitted, instead of the default text. */
+  thankYouMessage?: string | null;
+  /** Where respondents are sent after submitting; wins over the message. */
+  redirectUrl?: string | null;
+  /** Offer "Submit another response" after submitting. Default: yes. */
+  allowAnother?: boolean;
 }
 
 interface IForm {
@@ -72,6 +78,9 @@ const formSchema = new Schema<IForm>(
       maxResponses: Number,
       closesAt: Date,
       closedMessage: String,
+      thankYouMessage: String,
+      redirectUrl: String,
+      allowAnother: { type: Boolean, default: true },
     },
     // No default on purpose: "missing" means "not counted yet".
     responseSlots: Number,

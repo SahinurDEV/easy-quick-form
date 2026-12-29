@@ -16,6 +16,16 @@
       (function () {
         try {
           var theme = localStorage.getItem('theme') || 'system';
+          // A form embedded in another site (?embed=1) takes its theme from
+          // that site and lets its background show through.
+          if (
+            /^\/forms\/[^/]+\/?$/.test(location.pathname) &&
+            /[?&]embed=1(&|$)/.test(location.search)
+          ) {
+            var asked = /[?&]theme=(dark|auto)(&|$)/.exec(location.search);
+            theme = asked ? (asked[1] === 'dark' ? 'dark' : 'system') : 'light';
+            document.documentElement.classList.add('embed');
+          }
           var isDark =
             theme === 'dark' ||
             (theme === 'system' &&

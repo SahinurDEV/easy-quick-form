@@ -35,6 +35,10 @@ const settings = (
   closesAt: null,
   closedMessage: null,
   defaultClosedMessage: 'The form is no longer accepting submissions',
+  thankYouMessage: null,
+  defaultThankYouMessage: 'Your response has been recorded.',
+  redirectUrl: null,
+  allowAnotherResponse: true,
   responseCount: 3,
   closedReason: null,
   ...overrides,
@@ -45,6 +49,16 @@ const reply = (value: SubmissionSettings) => ({
 });
 
 const closeHandler = vi.fn();
+
+// Radix measures a switch that sits inside a <form>; jsdom cannot.
+vi.stubGlobal(
+  'ResizeObserver',
+  class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  },
+);
 
 async function openDialog(initial: SubmissionSettings) {
   api.mockResolvedValue(reply(initial));
@@ -253,5 +267,137 @@ describe('SubmissionSettingsDialog', () => {
     await openDialog(settings());
 
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  describe('after submitting', () => {
+    const saveAfter = () => screen.getByRole('button', { name: 'Save' });
+
+    it('saves a thank-you message and the “submit another” choice', async () => {
+      const user = await openDialog(settings());
+      const next = settings({
+        thankYouMessage: 'Thanks a lot',
+        allowAnotherResponse: false,
+      });
+      api.patch.mockResolvedValue(reply(next));
+
+      expect(saveAfter()).toBeDisabled();
+      expect(screen.getByLabelText('Thank-you message')).toHaveAttribute(
+        'placeholder',
+        'Your response has been recorded.',
+      );
+      await user.type(
+        screen.getByLabelText('Thank-you message'),
+        '  Thanks a lot ',
+      );
+      await user.click(
+        screen.getByRole('switch', { name: /Submit another response/ }),
+      );
+      await user.click(saveAfter());
+
+      await waitFor(() =>
+        expect(api.patch).toHaveBeenCalledWith(PATH, {
+          thankYouMessage: 'Thanks a lot',
+          redirectUrl: null,
+          allowAnotherResponse: false,
+        }),
+      );
+      await waitFor(() =>
+        expect(toast.success).toHaveBeenCalledWith(
+          'After-submit settings saved',
+        ),
+      );
+      expect(screen.getByLabelText('Thank-you message')).toHaveValue(
+        'Thanks a lot',
+      );
+      expect(saveAfter()).toBeDisabled();
+    });
+
+    it('saves a redirect address and says the message is then not shown', async () => {
+      const user = await openDialog(settings({ thankYouMessage: 'Thanks' }));
+      api.patch.mockResolvedValue(
+        reply(
+          settings({
+            thankYouMessage: 'Thanks',
+            redirectUrl: 'https://example.com/thanks',
+          }),
+        ),
+      );
+
+      await user.type(
+        screen.getByLabelText('Or send people to this page'),
+        'https://example.com/thanks',
+      );
+      expect(
+        screen.getByText(/Not shown while a redirect address is set/),
+      ).toBeInTheDocument();
+      await user.click(saveAfter());
+
+      await waitFor(() =>
+        expect(api.patch).toHaveBeenCalledWith(PATH, {
+          thankYouMessage: 'Thanks',
+          redirectUrl: 'https://example.com/thanks',
+          allowAnotherResponse: true,
+        }),
+      );
+    });
+
+    it.each(['javascript:alert(1)', 'example.com', '/thanks', 'ftp://a.b/c'])(
+      'does not send the address %s',
+      async address => {
+        const user = await openDialog(settings());
+
+        await user.type(
+          screen.getByLabelText('Or send people to this page'),
+          address,
+        );
+        await user.click(saveAfter());
+
+        expect(await screen.findByRole('alert')).toHaveTextContent(
+          'Enter a full address starting with http:// or https://',
+        );
+        expect(api.patch).not.toHaveBeenCalled();
+      },
+    );
+
+    it('removes a redirect address when the field is emptied', async () => {
+      const user = await openDialog(
+        settings({ redirectUrl: 'https://example.com/thanks' }),
+      );
+      api.patch.mockResolvedValue(reply(settings()));
+
+      await user.clear(screen.getByLabelText('Or send people to this page'));
+      await user.click(saveAfter());
+
+      await waitFor(() =>
+        expect(api.patch).toHaveBeenCalledWith(PATH, {
+          thankYouMessage: null,
+          redirectUrl: null,
+          allowAnotherResponse: true,
+        }),
+      );
+    });
+
+    it('shows the server’s message next to the address', async () => {
+      const user = await openDialog(settings());
+      api.patch.mockRejectedValue(
+        Object.assign(new Error('Bad request'), {
+          isAxiosError: true,
+          response: {
+            status: 400,
+            data: { errors: { redirectUrl: ['The URL is too long'] } },
+          },
+        }),
+      );
+
+      await user.type(
+        screen.getByLabelText('Or send people to this page'),
+        'https://example.com/x',
+      );
+      await user.click(saveAfter());
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'The URL is too long',
+      );
+    });
   });
 });

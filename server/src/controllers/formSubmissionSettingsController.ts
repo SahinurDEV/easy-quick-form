@@ -9,6 +9,10 @@ import {
   getClosedReason,
 } from '../utils/formAvailability';
 import { isTurnstileConfigured, turnstileSiteKey } from '../utils/turnstile';
+import {
+  afterSubmitSettings,
+  DEFAULT_THANK_YOU_MESSAGE,
+} from '../utils/afterSubmit';
 
 /**
  * What the public form page needs to know about this server's spam
@@ -31,6 +35,7 @@ type OwnedForm = NonNullable<Awaited<ReturnType<typeof findOwnedForm>>>;
 const serialize = async (form: OwnedForm) => {
   const { turnstile, maxResponses, closesAt, closedMessage } =
     form.submission ?? {};
+  const afterSubmit = afterSubmitSettings(form);
 
   return {
     turnstileEnabled: Boolean(turnstile),
@@ -40,6 +45,10 @@ const serialize = async (form: OwnedForm) => {
     closesAt: closesAt ? closesAt.toISOString() : null,
     closedMessage: closedMessage || null,
     defaultClosedMessage: DEFAULT_CLOSED_MESSAGE,
+    thankYouMessage: afterSubmit.message,
+    defaultThankYouMessage: DEFAULT_THANK_YOU_MESSAGE,
+    redirectUrl: afterSubmit.redirectUrl,
+    allowAnotherResponse: afterSubmit.allowAnother,
     responseCount: await FormResponse.countDocuments({ form: form._id }),
     // 'inactive', 'date' or 'limit' while the form takes no responses.
     closedReason: await getClosedReason(form),
@@ -75,6 +84,7 @@ export const updateSubmissionSettings = catchAsyncError(
       );
     const { turnstileEnabled, maxResponses, closesAt, closedMessage } =
       result.data;
+    const { thankYouMessage, redirectUrl, allowAnotherResponse } = result.data;
 
     if (turnstileEnabled && !isTurnstileConfigured())
       return next(
@@ -95,6 +105,16 @@ export const updateSubmissionSettings = catchAsyncError(
       updates['submission.closesAt'] = closesAt ? new Date(closesAt) : null;
     if (closedMessage !== undefined)
       updates['submission.closedMessage'] = closedMessage || null;
+    if (thankYouMessage !== undefined)
+      updates['submission.thankYouMessage'] = thankYouMessage || null;
+    if (redirectUrl !== undefined)
+      // Stored the way the browser will read it (lower-case host, encoded
+      // path), so what the owner sees is what respondents are sent to.
+      updates['submission.redirectUrl'] = redirectUrl
+        ? new URL(redirectUrl).href
+        : null;
+    if (allowAnotherResponse !== undefined)
+      updates['submission.allowAnother'] = allowAnotherResponse;
 
     const form =
       Object.keys(updates).length > 0
