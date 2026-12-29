@@ -1,0 +1,78 @@
+import {
+  answersByElementId,
+  getVisibleElementIds,
+  isMissingAnswer,
+  parseVisibilityRule,
+} from '@form-builder/validation';
+import type { FormElementsType } from '@form-builder/validation/types';
+import AppError from './appError';
+
+const LAYOUT_TYPES = ['heading', 'description'];
+
+const isElement = (element: unknown): element is FormElementsType =>
+  typeof element === 'object' &&
+  element !== null &&
+  typeof (element as FormElementsType).id === 'string';
+
+/**
+ * Checks the shape of an element's "show when" rule before a form is saved
+ * and stores it without unknown fields. A rule that no longer fits the form
+ * (its source was deleted or moved below it) is fine to save: such a rule is
+ * ignored and the question is simply shown.
+ */
+export const prepareVisibility = (element: unknown): unknown => {
+  if (typeof element !== 'object' || element === null) return element;
+  const { visibility, ...rest } = element as Record<string, unknown>;
+  if (visibility === undefined || visibility === null) return rest;
+
+  const rule = parseVisibilityRule(visibility);
+  if (!rule || typeof rest.id !== 'string')
+    throw new AppError(
+      'An element has an invalid visibility rule: it needs "match" ("all" or "any") and 1-10 conditions, each with a source element id, an operator and, where the operator takes one, a value',
+      400,
+    );
+
+  return { ...rest, visibility: rule };
+};
+
+/**
+ * Applies the form's conditional logic to a submitted response, with the same
+ * evaluator the form page uses:
+ *
+ * - answers to questions that are hidden given the submitted answers are
+ *   dropped (a client can't store an answer to a question it was not asked),
+ * - every question that is visible and required must have an answer.
+ *
+ * Entries that name no element of the form are passed through untouched.
+ */
+export const applyVisibility = (
+  entries: unknown[],
+  elements: unknown[],
+): unknown[] => {
+  const answers = answersByElementId(entries);
+  const visible = getVisibleElementIds(elements, answers);
+  const known = new Set(elements.filter(isElement).map(element => element.id));
+
+  const unanswered = elements
+    .filter(isElement)
+    .filter(
+      ({ id, required, type }) =>
+        required === true &&
+        !LAYOUT_TYPES.includes(type) &&
+        visible.has(id) &&
+        isMissingAnswer(answers.get(id)),
+    );
+  if (unanswered.length > 0)
+    throw new AppError('Please fill all required fields', 400, {
+      response: unanswered.map(({ id }) => `Element ${id} is required`),
+    });
+
+  return entries.filter(entry => {
+    const elementId = (entry as { elementId?: unknown } | null)?.elementId;
+    return (
+      typeof elementId !== 'string' ||
+      !known.has(elementId) ||
+      visible.has(elementId)
+    );
+  });
+};

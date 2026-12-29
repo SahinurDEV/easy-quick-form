@@ -19,6 +19,7 @@ import { DatePicker } from '../shared/DatePicker';
 import { DateRangePicker } from '../shared/DateRangePicker';
 import Options from './Options';
 import FileUploadSettings from './FileUploadSettings';
+import VisibilitySettings from './VisibilitySettings';
 import FileUploadField from '../shared/FileUploadField';
 import { useFormPlaygroundStore } from '../../stores/formPlaygroundStore';
 import type { FormElementsType } from '@form-builder/validation/types';
@@ -287,6 +288,16 @@ export default function FormElementCard({
         {isView && required ? (
           <div className="pt-1 text-sm text-destructive">* Required</div>
         ) : null}
+        {isView ? (
+          // The builder's preview is not filled in, so it shows every element.
+          !field && formElement.visibility ? (
+            <p className="pt-1 text-xs text-muted-foreground">
+              Shown only when its condition is met
+            </p>
+          ) : null
+        ) : (
+          <VisibilitySettings formElement={formElement} />
+        )}
       </div>
     </article>
   );

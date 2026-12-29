@@ -7,6 +7,7 @@ import {
 import type { FormElementsType } from '@form-builder/validation/types';
 import AppError from './appError';
 import { env } from './env';
+import { prepareVisibility } from './conditionalLogic';
 
 const MB = 1024 * 1024;
 
@@ -38,12 +39,13 @@ export const effectiveUploadSettings = (element: FormElementsType) => {
 
 /**
  * Validates the settings of every file-upload element before a form is saved
- * and caps their size at the server limit. Other elements pass through as is.
+ * and caps their size at the server limit, and the shape of every "show when"
+ * rule. Other elements pass through as is.
  */
 export const prepareFormElements = (elements: unknown[]): unknown[] => {
   const seenIds = new Set<string>();
 
-  return elements.map(element => {
+  return elements.map(prepareVisibility).map(element => {
     if (
       typeof element !== 'object' ||
       element === null ||

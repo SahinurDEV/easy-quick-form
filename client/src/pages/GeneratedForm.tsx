@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
@@ -18,6 +18,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '../components/ui/AlertDialog';
+import type { FormElementsType } from '@form-builder/validation/types';
 import type { FormType } from '../types';
 import axios from '../lib/axios';
 import LoadingSvg from '../assets/loading.svg';
@@ -31,6 +32,13 @@ import {
   isUploading,
   uploadedFileIds,
 } from '../utils/fileUpload';
+import {
+  LAYOUT_ELEMENT_TYPES,
+  answerOf,
+  emptyFieldValue,
+  isEmptyFieldValue,
+  visibleElementIds,
+} from '../utils/conditionalLogic';
 import TurnstileWidget from '../components/shared/TurnstileWidget';
 import {
   EMBED_HEIGHT_MESSAGE,
@@ -227,18 +235,63 @@ export default function GeneratedForm() {
     if (!data) return;
     const defaultValues: { [x: string]: unknown } = {};
     data.elements.forEach(({ id, type }) => {
-      if (['switch', 'checkbox'].includes(type)) defaultValues[id] = false;
-      else if (type === 'checklist' || type === FILE_UPLOAD_ELEMENT_TYPE)
-        defaultValues[id] = [];
-      else defaultValues[id] = null;
+      defaultValues[id] = emptyFieldValue(type);
     });
     form.reset(defaultValues);
   }, [data, form]);
 
+  // Conditional logic: which questions the answers so far bring up. The
+  // rules are looked at on every change of an answer, but the page only
+  // renders again when a question appears or disappears.
+  const [visibility, setVisibility] = useState<{
+    elements: FormElementsType[];
+    ids: Set<string>;
+  } | null>(null);
+  useEffect(() => {
+    if (!data) return;
+    const { elements } = data;
+    const update = (values: Record<string, unknown>) => {
+      const ids = visibleElementIds(elements, values);
+      setVisibility(current =>
+        current?.elements === elements &&
+        current.ids.size === ids.size &&
+        [...ids].every(id => current.ids.has(id))
+          ? current
+          : { elements, ids },
+      );
+    };
+    update(form.getValues());
+    const subscription = form.watch(values => update(values));
+    return () => subscription.unsubscribe();
+  }, [data, form]);
+  const visibleIds = useMemo(
+    () =>
+      visibility && visibility.elements === data?.elements
+        ? visibility.ids
+        : visibleElementIds(data?.elements ?? [], form.getValues()),
+    [visibility, data, form],
+  );
+  const visibleElements = (data?.elements ?? []).filter(({ id }) =>
+    visibleIds.has(id),
+  );
+
+  // A question that gets hidden loses its answer: coming back, it is empty,
+  // and nothing of it is submitted.
+  useEffect(() => {
+    for (const { id, type } of data?.elements ?? []) {
+      if (!visibleIds.has(id) && !isEmptyFieldValue(form.getValues(id)))
+        form.setValue(id, emptyFieldValue(type));
+    }
+  }, [data, visibleIds, form]);
+
   const onSubmit = (values: { [x: string]: string }) => {
     if (!data) return;
 
-    for (const { id, required, type } of data.elements) {
+    // Hidden questions are not checked and not sent.
+    const shown = visibleElementIds(data.elements, values);
+    const elements = data.elements.filter(({ id }) => shown.has(id));
+
+    for (const { id, required, type } of elements) {
       if (type === FILE_UPLOAD_ELEMENT_TYPE && isUploading(values[id])) {
         toast.error('Please wait until your files are uploaded');
         return;
@@ -255,19 +308,13 @@ export default function GeneratedForm() {
       }
     }
 
-    const response = data.elements
-      .filter(({ type }) => !['heading', 'description'].includes(type))
-      .map(({ id, label, options, type }) => ({
-        elementId: id,
-        elementType: type,
-        question: label,
-        answer:
-          type === FILE_UPLOAD_ELEMENT_TYPE
-            ? uploadedFileIds(values[id])
-            : options && type !== 'checklist'
-              ? (options.find(({ value }) => value === values[id])?.label ??
-                null)
-              : (values[id] ?? null),
+    const response = elements
+      .filter(({ type }) => !LAYOUT_ELEMENT_TYPES.includes(type))
+      .map(element => ({
+        elementId: element.id,
+        elementType: element.type,
+        question: element.label,
+        answer: answerOf(element, values[element.id]),
       }));
 
     if (needsTurnstile && !turnstileToken) {
@@ -420,7 +467,7 @@ export default function GeneratedForm() {
               <li className="rounded-md bg-background px-5 py-3 text-2xl font-medium">
                 {data.name}
               </li>
-              {data.elements.map(element => (
+              {visibleElements.map(element => (
                 <li key={element.id}>
                   <FormField
                     control={form.control}

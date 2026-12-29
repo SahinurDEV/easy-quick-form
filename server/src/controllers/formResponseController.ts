@@ -13,6 +13,7 @@ import {
   isFileUploadElement,
 } from '../utils/fileUploadElements';
 import { isUploadId } from '../utils/uploadStorage';
+import { applyVisibility } from '../utils/conditionalLogic';
 import { isValidTimeZone, summarizeResponses } from '../utils/responseSummary';
 import logger from '../utils/logger';
 import { honeypotReason } from '../utils/honeypot';
@@ -205,7 +206,9 @@ export const createResponse = catchAsyncError(
     if ((await getClosedReason(form)) !== null)
       return next(new AppError(closedMessage(form), 400));
 
-    const entries: unknown[] = Array.isArray(response) ? response : [response];
+    const submitted: unknown[] = Array.isArray(response)
+      ? response
+      : [response];
     const responseId = new Types.ObjectId();
 
     // A bot that fills the hidden field, or submits faster than a person can,
@@ -218,11 +221,15 @@ export const createResponse = catchAsyncError(
       );
       res.status(201).json({
         status: 'success',
-        data: { response: lookalikeResponse(responseId, form._id, entries) },
+        data: { response: lookalikeResponse(responseId, form._id, submitted) },
       });
       return;
     }
 
+    // Conditional logic: answers to questions the respondent was not shown are
+    // dropped (so no file is claimed for them either), and the questions they
+    // were shown must be answered where the form requires it.
+    const entries = applyVisibility(submitted, form.elements);
     const claims = collectFileClaims(entries, form.elements);
 
     if (requiresTurnstile(form)) {

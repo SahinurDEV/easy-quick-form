@@ -27,6 +27,71 @@ const openapiSpec = {
       bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
     },
     schemas: {
+      VisibilityRule: {
+        type: 'object',
+        description:
+          'Conditional logic of a form element: the element is shown when all (or any) of the conditions hold, and is otherwise not shown, not required and not part of a response. A condition reads the answer to an element that comes earlier in the form. A condition whose source is itself hidden does not hold. A rule with a condition that does not fit the form (source deleted or not earlier, operator not offered for the type of the source, option deleted, value missing) is ignored as a whole: the element is always shown.',
+        required: ['match', 'conditions'],
+        properties: {
+          match: { type: 'string', enum: ['all', 'any'] },
+          conditions: {
+            type: 'array',
+            minItems: 1,
+            maxItems: 10,
+            items: {
+              type: 'object',
+              required: ['source', 'operator'],
+              properties: {
+                source: {
+                  type: 'string',
+                  description: 'Id of an earlier element of the form',
+                },
+                operator: {
+                  type: 'string',
+                  description:
+                    'By type of the source. multi-choice, dropdown, combobox: is, is_not, is_any_of. checklist: includes. checkbox, switch: is_checked, is_not_checked. number: eq, neq, lt, lte, gt, gte. single-line, multi-line, rich-text: is_empty, is_not_empty, equals, contains (case is ignored). date: before, after.',
+                  enum: [
+                    'is',
+                    'is_not',
+                    'is_any_of',
+                    'includes',
+                    'is_checked',
+                    'is_not_checked',
+                    'eq',
+                    'neq',
+                    'lt',
+                    'lte',
+                    'gt',
+                    'gte',
+                    'is_empty',
+                    'is_not_empty',
+                    'equals',
+                    'contains',
+                    'before',
+                    'after',
+                  ],
+                },
+                value: {
+                  description:
+                    'What the answer is compared with: the id of an option (`options[].value`, never its label) for is, is_not and includes, a list of option ids for is_any_of, a number for the number operators, text for equals and contains, a day as YYYY-MM-DD for before and after. Absent for the other operators.',
+                  oneOf: [
+                    { type: 'string', maxLength: 200 },
+                    { type: 'number' },
+                    { type: 'array', items: { type: 'string' } },
+                  ],
+                },
+              },
+            },
+          },
+        },
+        example: {
+          match: 'all',
+          conditions: [
+            { source: 'plan', operator: 'is', value: 'option-team' },
+            { source: 'seats', operator: 'gte', value: 10 },
+          ],
+        },
+      },
       Error: {
         type: 'object',
         properties: {
@@ -431,8 +496,17 @@ const openapiSpec = {
       post: {
         tags: ['Forms'],
         summary: 'Create a form',
+        description:
+          'Body: `{ "name", "elements": [{ "id", "type", "label", "required", "options"?, "fileUpload"?, "visibility"? }] }`. Each element may carry `visibility`, a rule that shows it only for certain answers (see the `VisibilityRule` schema). The shape of a rule is validated (400 otherwise); a rule that does not fit the form, for example because its source element was deleted, is accepted and ignored: the element is then always shown.',
         security: [{ bearerAuth: [] }],
-        responses: { 201: { description: 'Created' } },
+        responses: {
+          201: { description: 'Created' },
+          400: {
+            description:
+              'No name or elements, or an element has invalid file upload settings or an invalid visibility rule',
+            content: errorContent,
+          },
+        },
       },
     },
     '/forms/bulk-delete': {
@@ -465,6 +539,8 @@ const openapiSpec = {
       patch: {
         tags: ['Forms'],
         summary: 'Update a form',
+        description:
+          'Owner only. Body: any of `name`, `isActive` and `elements`. Elements are checked as on creation, including their `visibility` rules (see the `VisibilityRule` schema); send an element without `visibility`, or with null, to remove its rule.',
         security: [{ bearerAuth: [] }],
         parameters: [
           {
@@ -527,7 +603,7 @@ const openapiSpec = {
         tags: ['Form Responses'],
         summary: 'Submit a response to a form',
         description:
-          'Public, limited to 100 requests per 10 minutes per IP address (`SUBMIT_RATE_LIMIT`). Body: `{ "response": [{ "elementId", "elementType", "question", "answer" }] }`. For a `file-upload` element `elementId` is required and `answer` is the list of ids returned by the upload endpoint (at most the number of files the element allows). The server replaces it with the stored file details.\n\nOptional fields next to `response`: `turnstileToken` (required when the form has `turnstileRequired`; verified with Cloudflare), and the two spam traps the form page sends: `website` (a hidden field that must stay empty) and `elapsedMs` (milliseconds the form was on screen). A request with a filled `website` or an `elapsedMs` under 1000 gets the usual 201 answer, but nothing is stored and no notification is sent.',
+          'Public, limited to 100 requests per 10 minutes per IP address (`SUBMIT_RATE_LIMIT`). Body: `{ "response": [{ "elementId", "elementType", "question", "answer" }] }`. For a `file-upload` element `elementId` is required and `answer` is the list of ids returned by the upload endpoint (at most the number of files the element allows). The server replaces it with the stored file details.\n\nThe server applies the conditional logic of the form (the `visibility` rules of its elements) to the submitted answers, with the same code as the form page: answers to elements that are hidden for these answers are dropped and not stored, and every element that is shown and `required` must have an answer (not null, empty text, an empty list or `false`), otherwise the request is refused with 400 and `errors.response` names the elements. Answers are matched to elements by `elementId`, and the answer to a choice question to its options by label.\n\nOptional fields next to `response`: `turnstileToken` (required when the form has `turnstileRequired`; verified with Cloudflare), and the two spam traps the form page sends: `website` (a hidden field that must stay empty) and `elapsedMs` (milliseconds the form was on screen). A request with a filled `website` or an `elapsedMs` under 1000 gets the usual 201 answer, but nothing is stored and no notification is sent.',
         parameters: [
           {
             name: 'id',
@@ -540,7 +616,7 @@ const openapiSpec = {
           201: { description: 'Created' },
           400: {
             description:
-              "The form is closed (the message is the owner's closed message), the Turnstile token is missing or invalid, or the attached files are not valid",
+              "The form is closed (the message is the owner's closed message), the Turnstile token is missing or invalid, a required question that is shown has no answer, or the attached files are not valid",
             content: errorContent,
           },
           404: { description: 'Not found' },

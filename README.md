@@ -87,6 +87,7 @@ for the full setup without Docker.
 - 🔔 **Response notifications** per form: an email to the owner and/or a signed webhook (see [Response notifications](#response-notifications)).
 - 🧩 **Embed forms** in your own site with an auto-resizing `<iframe>`, and choose a thank-you message or a redirect after submitting (see [Embedding a form](#embedding-a-form)).
 - 🧰 Rich form elements — WYSIWYG editor, calendar, date-range picker, and more.
+- 🔀 **Conditional logic**: show a question only when earlier answers call for it, checked again by the server (see [Conditional logic](#conditional-logic)).
 - 📎 **File upload** element: respondents attach images, PDFs or documents; only the form owner can download them (see [File uploads](#file-uploads)).
 - 🪵 Centralized error logging and consistent error handling / user feedback.
 
@@ -199,6 +200,46 @@ size and how many files (1-5) one response may carry.
   together may use, and one address can upload 30 files per 10 minutes.
 - **Clean-up.** Deleting a form or an account deletes its files. Files that were
   uploaded but never submitted are removed after `UPLOAD_ORPHAN_HOURS` (default 24).
+
+### Conditional logic
+
+A question (or a heading or description) can be shown only when earlier answers call for
+it. In the builder, every element that has a question above it offers **Add a condition
+to show this**:
+
+> Show this question when **[earlier question] [comparison] [value]**
+
+| Earlier question is a…             | Comparisons                                                         |
+| ---------------------------------- | ------------------------------------------------------------------- |
+| Multi-choice, dropdown, combobox   | is, is not, is any of                                               |
+| Checklist                          | includes                                                            |
+| Checkbox, switch                   | is checked, is not checked                                          |
+| Number                             | =, ≠, <, ≤, >, ≥                                                    |
+| Single line, multi-line, rich text | is empty, is not empty, equals, contains (upper/lower case ignored) |
+| Date                               | is before, is after                                                 |
+
+- **Several conditions** (up to 10) are joined by **all** or **any**. There are no nested
+  groups.
+- **Only questions above** can be read, so rules can never run in circles. If you delete
+  the question a rule reads, drag it below, or delete the option it names, the builder
+  flags the rule and the form **always shows** the question until you fix it: a rule
+  never breaks a form.
+- **Options are remembered by their id**, not their text: renaming an option does not
+  break a rule.
+- **Hidden means not asked.** A hidden question is not rendered, not required (a hidden
+  required question never blocks submitting) and not sent. When a question gets hidden
+  its answer is cleared. A question that depends on a hidden question is hidden too,
+  whatever was typed there before.
+- **The server decides again.** On submit it runs the same code on the submitted answers
+  (`packages/validation`, shared with the form page), drops answers to questions that
+  are hidden for those answers, and refuses the response when a required question that
+  is shown has no answer.
+- In the responses, a question that was not asked is simply absent: an empty cell in the
+  table and the CSV export, and not counted in the summary of that question.
+
+"Is not" and "≠" are true while nothing has been picked or typed yet. Dates are compared
+by the day the respondent picked; for respondents in time zones beyond UTC−10 or UTC+13
+that day can be off by one.
 
 ### Viewing responses
 
@@ -435,7 +476,7 @@ Ideas we'd love help with (see the
 - [ ] Export responses to CSV
 - [ ] Dark mode
 - [ ] Form templates (contact, feedback, event registration, quiz)
-- [ ] Conditional logic (show a field based on a previous answer)
+- [x] Conditional logic (show a field based on a previous answer)
 - [ ] Email/webhook notifications on new responses
 - [x] Response analytics charts
 - [x] Embeddable forms (`<iframe>` / script snippet)

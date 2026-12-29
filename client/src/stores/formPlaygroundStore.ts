@@ -6,6 +6,7 @@ import { arrayMove } from '@dnd-kit/sortable';
 import type {
   FileUploadElementSettings,
   FormElementsType,
+  VisibilityRule,
 } from '@form-builder/validation/types';
 import {
   FILE_UPLOAD_DEFAULT_SETTINGS,
@@ -27,6 +28,8 @@ interface FormPlaygroundStoreType {
     id: string,
     settings: Partial<FileUploadElementSettings>,
   ) => void;
+  /** Sets the "show when" rule of an element; without a rule, removes it. */
+  setVisibility: (id: string, rule?: VisibilityRule) => void;
   removeFormElement: (id: string) => void;
   removeAllFormElements: () => void;
 }
@@ -143,6 +146,17 @@ export const useFormPlaygroundStore = createWithEqualityFn(
               ...getFileUploadSettings(formEl),
               ...settings,
             };
+        }),
+      ),
+    // Rules of other elements that read a removed or moved element are left
+    // as they are: the builder flags them and the form ignores them.
+    setVisibility: (id, rule) =>
+      set(
+        produce((draft: FormPlaygroundStoreType) => {
+          const formEl = draft.formElements.find(el => el.id === id);
+          if (!formEl) return;
+          if (rule && rule.conditions.length > 0) formEl.visibility = rule;
+          else delete formEl.visibility;
         }),
       ),
     removeFormElement: id =>

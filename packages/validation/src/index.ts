@@ -298,3 +298,5 @@ export const fileUploadExtensions = (
   (Object.keys(FILE_UPLOAD_TYPES) as FileUploadExtension[]).filter(extension =>
     kinds.includes(FILE_UPLOAD_TYPES[extension].kind),
   );
+
+export * from './conditionalLogic.js';
