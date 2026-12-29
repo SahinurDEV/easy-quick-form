@@ -106,6 +106,13 @@ export const answerToText = ({ elementType, answer }: ResponseEntry) => {
   } else if (elementType === 'date') text = formatDate(answer);
   else if (elementType === 'rich-text' && typeof answer === 'string')
     text = htmlToText(answer);
+  else if (elementType === 'file-upload' && Array.isArray(answer))
+    // Attached files: only their names. The owner downloads them in the app.
+    text = answer
+      .map(file =>
+        typeof file?.name === 'string' ? file.name : scalarToText(file),
+      )
+      .join(', ');
   else if (Array.isArray(answer)) text = answer.map(scalarToText).join(', ');
   else text = scalarToText(answer);
 

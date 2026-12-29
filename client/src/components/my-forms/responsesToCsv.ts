@@ -84,6 +84,15 @@ const formatAnswer = (entry: ResponseEntry): string => {
   if (elementType === 'rich-text' && typeof answer === 'string')
     return richTextToText(answer);
   if (typeof answer === 'boolean') return answer ? 'Yes' : 'No';
+  // Attached files: their names. The files themselves stay on the server.
+  if (elementType === 'file-upload' && Array.isArray(answer))
+    return answer
+      .map(file =>
+        typeof (file as { name?: unknown } | null)?.name === 'string'
+          ? (file as { name: string }).name
+          : formatScalar(file),
+      )
+      .join('; ');
   if (Array.isArray(answer))
     return answer.map(item => formatScalar(item)).join('; ');
   if (typeof answer === 'object') return JSON.stringify(answer);

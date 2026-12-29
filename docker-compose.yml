@@ -33,6 +33,14 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASS: ${SMTP_PASS:-}
       SMTP_FROM: ${SMTP_FROM:-}
+      # Files respondents attach through "File upload" questions. They live in
+      # the `uploads` volume, so they survive rebuilds of the image.
+      UPLOAD_DIR: /data/uploads
+      UPLOAD_MAX_FILE_MB: ${UPLOAD_MAX_FILE_MB:-}
+      UPLOAD_TOTAL_LIMIT_MB: ${UPLOAD_TOTAL_LIMIT_MB:-}
+      UPLOAD_ORPHAN_HOURS: ${UPLOAD_ORPHAN_HOURS:-}
+    volumes:
+      - uploads:/data/uploads
     ports:
       - '8000:8000'
 
@@ -52,3 +60,4 @@ services:
 
 volumes:
   mongo-data:
+  uploads:

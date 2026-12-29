@@ -6,6 +6,8 @@ import catchAsyncError from '../utils/catchAsyncError';
 import Form from '../models/formModel';
 import FormResponse from '../models/formResponseModel';
 import AppError from '../utils/appError';
+import { prepareFormElements } from '../utils/fileUploadElements';
+import { deleteUploadsForForms } from '../utils/uploadStorage';
 
 const SORTABLE_FIELDS = new Set([
   'name',
@@ -114,6 +116,7 @@ export const deleteForms = catchAsyncError(
 
     await Form.deleteMany({ _id: { $in: ownedForms } });
     await FormResponse.deleteMany({ form: { $in: ownedForms } });
+    await deleteUploadsForForms(ownedForms);
 
     res.sendStatus(204);
   },
@@ -146,8 +149,9 @@ export const createForm = catchAsyncError(
 
     const newForm = await Form.create({
       name,
-      // Validation only checks that elements is a non-empty array.
-      elements: elements as FormElementsType[],
+      // Validation only checks that elements is a non-empty array; the
+      // settings of file upload elements are checked and capped here.
+      elements: prepareFormElements(elements) as FormElementsType[],
       user: req.userId,
     });
 
@@ -165,7 +169,13 @@ export const updateForm = catchAsyncError(
     // Only these fields can be edited here. In particular the owner can't be
     // reassigned, and notification settings (webhook URL and secret) can only
     // change through /forms/:id/notifications, where the URL is validated.
-    const { name, elements, isActive } = req.body ?? {};
+    const { name, isActive } = req.body ?? {};
+    let { elements } = req.body ?? {};
+    if (elements !== undefined) {
+      if (!Array.isArray(elements))
+        return next(new AppError('Form elements must be a list', 400));
+      elements = prepareFormElements(elements);
+    }
     const updates = Object.fromEntries(
       Object.entries({ name, elements, isActive }).filter(
         ([, value]) => value !== undefined,
@@ -196,6 +206,7 @@ export const deleteForm = catchAsyncError(
     if (!form) return next(new AppError('No form found with that ID', 404));
 
     await FormResponse.deleteMany({ form: req.params.id });
+    await deleteUploadsForForms([form._id]);
 
     res.sendStatus(204);
   },

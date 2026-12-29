@@ -1,4 +1,8 @@
 // OpenAPI 3.0 specification, served as interactive docs at GET /api/docs.
+const errorContent = {
+  'application/json': { schema: { $ref: '#/components/schemas/Error' } },
+};
+
 const openapiSpec = {
   openapi: '3.0.3',
   info: {
@@ -14,6 +18,7 @@ const openapiSpec = {
     { name: 'User' },
     { name: 'Forms' },
     { name: 'Form Responses' },
+    { name: 'File Uploads' },
     { name: 'Form Notifications' },
   ],
   components: {
@@ -100,6 +105,24 @@ const openapiSpec = {
               },
             },
           },
+        },
+      },
+      UploadedFile: {
+        type: 'object',
+        description:
+          'A file stored for a "file-upload" element. Stored answers of that element are a list of these.',
+        properties: {
+          id: {
+            type: 'string',
+            description: 'Random server-generated id',
+            example: '3f1c9a0d5b7e4c2a8d6f0b1e2a3c4d5e',
+          },
+          name: {
+            type: 'string',
+            description: 'Sanitised original file name',
+          },
+          size: { type: 'integer', description: 'Bytes' },
+          type: { type: 'string', example: 'application/pdf' },
         },
       },
       User: {
@@ -294,6 +317,8 @@ const openapiSpec = {
       post: {
         tags: ['Form Responses'],
         summary: 'Submit a response to a form',
+        description:
+          'Body: `{ "response": [{ "elementId", "elementType", "question", "answer" }] }`. For a `file-upload` element `elementId` is required and `answer` is the list of ids returned by the upload endpoint (at most the number of files the element allows). The server replaces it with the stored file details.',
         parameters: [
           {
             name: 'id',
@@ -303,6 +328,163 @@ const openapiSpec = {
           },
         ],
         responses: { 201: { description: 'Created' } },
+      },
+    },
+    '/forms/upload-config': {
+      get: {
+        tags: ['File Uploads'],
+        summary: 'Upload limits of this server (for the form builder)',
+        responses: {
+          200: {
+            description: 'OK',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    status: { type: 'string', example: 'success' },
+                    data: {
+                      type: 'object',
+                      properties: {
+                        maxFileSizeMb: { type: 'integer', example: 5 },
+                        maxFiles: { type: 'integer', example: 5 },
+                        kinds: {
+                          type: 'array',
+                          items: {
+                            type: 'string',
+                            enum: ['images', 'pdf', 'documents'],
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+    '/forms/{id}/uploads/{elementId}': {
+      post: {
+        tags: ['File Uploads'],
+        summary: 'Upload one file for a "file-upload" element of a form',
+        description:
+          'Public and rate limited (30 per 10 minutes per IP). The form must be active and `elementId` must be one of its file-upload elements. Allowed: jpg, png, gif, webp, pdf, docx, xlsx, pptx, odt, limited further by the kinds the element allows. Extension, declared type and content must agree. The returned `id` goes into the `answer` list of that element when the response is submitted; files that are never submitted are deleted after a day.',
+        parameters: [
+          {
+            name: 'id',
+            in: 'path',
+            required: true,
+            schema: { type: 'string' },
+          },
+          {
+            name: 'elementId',
+            in: 'path',
+            required: true,
+            schema: { type: 'string' },
+          },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'multipart/form-data': {
+              schema: {
+                type: 'object',
+                required: ['file'],
+                properties: { file: { type: 'string', format: 'binary' } },
+              },
+            },
+          },
+        },
+        responses: {
+          201: {
+            description: 'Stored',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    status: { type: 'string', example: 'success' },
+                    data: {
+                      type: 'object',
+                      properties: {
+                        file: { $ref: '#/components/schemas/UploadedFile' },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          400: {
+            description:
+              'Closed form, no file, or more than one file / extra fields',
+            content: errorContent,
+          },
+          404: {
+            description: 'No such form or file-upload element',
+            content: errorContent,
+          },
+          413: {
+            description: 'Larger than the element or the server allows',
+            content: errorContent,
+          },
+          415: {
+            description:
+              'Type not allowed, or the content does not match the type',
+            content: errorContent,
+          },
+          429: { description: 'Too many uploads from this IP' },
+          507: {
+            description: 'The server-wide storage limit is reached',
+            content: errorContent,
+          },
+        },
+      },
+    },
+    '/forms/{id}/responses/{responseId}/files/{fileId}': {
+      get: {
+        tags: ['File Uploads'],
+        summary: 'Download a file attached to a response (form owner only)',
+        description:
+          'Always sent with `Content-Disposition: attachment` and `X-Content-Type-Options: nosniff`. There is no public URL for uploaded files.',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          {
+            name: 'id',
+            in: 'path',
+            required: true,
+            schema: { type: 'string' },
+          },
+          {
+            name: 'responseId',
+            in: 'path',
+            required: true,
+            schema: { type: 'string' },
+          },
+          {
+            name: 'fileId',
+            in: 'path',
+            required: true,
+            schema: { type: 'string', pattern: '^[a-f0-9]{32}$' },
+          },
+        ],
+        responses: {
+          200: {
+            description: 'The file',
+            content: {
+              'application/octet-stream': {
+                schema: { type: 'string', format: 'binary' },
+              },
+            },
+          },
+          401: { description: 'Not signed in', content: errorContent },
+          404: {
+            description: 'No such file, or the form belongs to another account',
+            content: errorContent,
+          },
+        },
       },
     },
     '/forms/{id}/notifications': {

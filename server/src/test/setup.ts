@@ -8,7 +8,17 @@ process.env.GOOGLE_CLIENT_ID = '';
 process.env.GOOGLE_CLIENT_SECRET = '';
 process.env.IMGBB_API_KEY = '';
 process.env.CLIENT_URL = 'https://app.example.com';
+// Uploads go to a throwaway folder; small limits keep the size tests fast.
+process.env.UPLOAD_DIR = path.join(
+  os.tmpdir(),
+  `eqf-test-uploads-${process.pid}`,
+);
+process.env.UPLOAD_MAX_FILE_MB = '2';
+process.env.UPLOAD_TOTAL_LIMIT_MB = '50';
 
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
 import { beforeAll, afterAll, afterEach } from 'vitest';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
@@ -33,4 +43,5 @@ afterAll(async () => {
   mongoose.deleteModel(/.+/);
   await mongoose.disconnect();
   await mongod.stop();
+  fs.rmSync(process.env.UPLOAD_DIR!, { recursive: true, force: true });
 });
