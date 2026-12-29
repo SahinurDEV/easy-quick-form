@@ -33,6 +33,7 @@ import DemoInfoCard from '../components/create-form/DemoInfoCard';
 import type { FormType } from '../types';
 import { Switch } from '../components/ui/Switch';
 import FormPreview from '../components/create-form/FormPreview';
+import TemplatePicker from '../components/create-form/TemplatePicker';
 
 interface Props {
   formType?: 'add' | 'edit';
@@ -142,6 +143,14 @@ export default function CreateForm({ formType = 'add', form }: Props) {
                 value={formName}
                 onChange={e => setFormName(e.target.value)}
               />
+              {formType === 'add' ? (
+                <TemplatePicker
+                  onApply={template => {
+                    if (formName.trim() === '') setFormName(template.name);
+                    setIsPreview(false);
+                  }}
+                />
+              ) : null}
             </div>
             <div className="flex items-center gap-4 text-sm font-medium">
               <div
