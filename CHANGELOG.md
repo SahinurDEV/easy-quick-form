@@ -24,6 +24,14 @@ All notable changes to this project are documented here. The format follows
   around it, so the snippet's short script keeps the frame as tall as the form. The
   script only accepts messages from its own frame, from this app's origin and of the
   expected shape. See "Embedding a form" in the README.
+- **Response summary and table** in the responses dialog. A "Summary" tab shows the
+  total, responses per day for the last 30 days and, per question, counts and
+  percentages (choice questions), minimum, maximum, average and median (numbers), the
+  range (dates), the latest answers (text) and the number of files (uploads). A
+  "Table" tab shows one row per response, 20 per page. Both are computed and paged by
+  the server: new owner-only `GET /forms/{id}/responses/summary`, and
+  `GET /forms/{id}/responses` takes optional `page` and `pageSize`. The summary needs
+  MongoDB 5.2 or newer.
 - **Spam protection and response limits** for public forms. Submissions are limited to
   100 per 10 minutes per IP address (new optional `SUBMIT_RATE_LIMIT`); the form page
   carries a hidden honeypot field and a time-to-submit check, and submissions that trip
@@ -72,6 +80,9 @@ All notable changes to this project are documented here. The format follows
   `Content-Security-Policy: frame-ancestors 'self'` for every other page, and the app
   itself refuses to render sign-in, the builder, My Forms and settings inside a frame
   of another site. Nothing to change in the host nginx; see `deploy/README.md`.
+- Server: responses are indexed by form and time (`{ form: 1, createdAt: 1 }`). The
+  index is built when the server starts.
+- The responses dialog is wider, and the existing view is now its "One by one" tab.
 - A form that takes no responses (switched off, past its closing time or full) now
   shows a "closed" notice instead of its questions, and `GET /forms/{id}` reports
   `closed`, `closedMessage` and `turnstileRequired`. `POST /forms/{id}/responses`

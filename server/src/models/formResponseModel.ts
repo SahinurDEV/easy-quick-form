@@ -32,4 +32,7 @@ const formResponseSchema = new Schema<IFormResponse>(
   },
 );
 
+// Every read of responses is "of one form", usually in order of arrival.
+formResponseSchema.index({ form: 1, createdAt: 1 });
+
 export default model<IFormResponse>('FormResponse', formResponseSchema);
