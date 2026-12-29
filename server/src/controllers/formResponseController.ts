@@ -1,8 +1,9 @@
 import type { NextFunction, Request, Response } from 'express';
 import catchAsyncError from '../utils/catchAsyncError';
 import FormResponse from '../models/formResponseModel';
-import Form from '../models/formModel';
+import Form, { NOTIFICATION_FIELDS } from '../models/formModel';
 import AppError from '../utils/appError';
+import { queueResponseNotifications } from '../utils/responseNotifications';
 
 export const getAllResponses = catchAsyncError(
   async (req: Request, res: Response, next: NextFunction) => {
@@ -27,7 +28,7 @@ export const createResponse = catchAsyncError(
     if (!response)
       return next(new AppError('Please provide response of the form!', 400));
 
-    const form = await Form.findById(req.params.id);
+    const form = await Form.findById(req.params.id).select(NOTIFICATION_FIELDS);
     if (!form) return next(new AppError('No form found with that ID', 404));
     if (!form.isActive)
       return next(
@@ -45,5 +46,9 @@ export const createResponse = catchAsyncError(
         response: newResponse,
       },
     });
+
+    // After the respondent has their answer: email / webhook for the owner
+    // run in the background and can never fail or delay the submission.
+    queueResponseNotifications(form, newResponse);
   },
 );

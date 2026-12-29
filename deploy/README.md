@@ -39,6 +39,12 @@ REFRESH_TOKEN_SECRET=$(openssl rand -hex 64)
 VITE_SECRET_KEY=$(openssl rand -hex 32)
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
+# Optional: SMTP for "new response" emails (leave empty to keep them off)
+SMTP_HOST=
+SMTP_PORT=587
+SMTP_USER=
+SMTP_PASS=
+SMTP_FROM=
 ENV
 
 # 3. First start
@@ -61,6 +67,12 @@ systemctl enable --now easy-quick-form-deploy.timer
 Sign-in is Google-only: create an OAuth client in Google Cloud Console, add your
 domain as an **Authorized JavaScript origin**, put the ID and secret in `.env`, and
 run `FORCE=1 /usr/local/sbin/easy-quick-form-deploy` to rebuild the client with it.
+
+Emails for new responses are optional. To offer them, fill in the `SMTP_*` values
+(`SMTP_HOST` and `SMTP_FROM` are the two that switch the feature on; see
+`server/.env.example` for all of them) and run the same `FORCE=1` command. Webhooks
+need no configuration, but the server container must be able to make outgoing HTTP(S)
+requests and DNS lookups.
 
 If you deploy a fork, also set `GITHUB_REPO=<owner>/<repo>` for the service (for
 example with `systemctl edit easy-quick-form-deploy.service`).

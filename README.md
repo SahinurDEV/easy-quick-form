@@ -84,6 +84,7 @@ for the full setup without Docker.
 - 🧱 **Drag-and-drop form builder** with many element types.
 - 🔎 Full **CRUD** and search over forms.
 - 📊 Form submission and response viewing.
+- 🔔 **Response notifications** per form: an email to the owner and/or a signed webhook (see [Response notifications](#response-notifications)).
 - 🧰 Rich form elements — WYSIWYG editor, calendar, date-range picker, and more.
 - 🪵 Centralized error logging and consistent error handling / user feedback.
 
@@ -172,6 +173,62 @@ docker compose up --build
 
 The client is served on `http://localhost:8080`, the API on `http://localhost:8000`.
 Override secrets (JWT, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`) via a root `.env` file or your shell.
+
+### Response notifications
+
+Each form has a **Notifications** entry in its row menu on _My Forms_:
+
+- **Email.** Sends the form owner (their account email) the answers of every new
+  response. It needs SMTP on the server: set `SMTP_HOST` and `SMTP_FROM` (plus
+  `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS` as your provider requires) in
+  `server/.env`, or in the root `.env` for Docker. Without them the switch is shown
+  disabled. The link in the email uses `CLIENT_URL`. At most 30 emails per form per
+  hour are sent.
+- **Webhook.** The server sends a `POST` with a JSON body to your URL for every new
+  response:
+
+  ```json
+  {
+    "event": "response.created",
+    "formId": "665f…",
+    "formName": "Contact us",
+    "responseId": "6660…",
+    "submittedAt": "2026-12-29T10:15:00.000Z",
+    "answers": [
+      { "question": "Your name", "type": "single-line", "answer": "Ada" }
+    ]
+  }
+  ```
+
+  `question` is plain text; `answer` is the stored value (a string, boolean, array or
+  object depending on the element; rich-text answers are HTML, so sanitise them before
+  rendering). The "Send test" button sends the same shape with `"event": "webhook.test"`.
+
+  Every request carries `X-EQF-Signature: sha256=<hex>`, the HMAC-SHA256 of the raw
+  request body with the form's signing secret (shown in the dialog, and replaceable
+  there). Verify it before trusting a request:
+
+  ```js
+  const crypto = require('crypto');
+
+  // rawBody: the exact bytes received, before any JSON parsing
+  function isFromEasyQuickForm(rawBody, signatureHeader, secret) {
+    const expected =
+      'sha256=' +
+      crypto.createHmac('sha256', secret).update(rawBody).digest('hex');
+    const a = Buffer.from(expected);
+    const b = Buffer.from(signatureHeader || '');
+    return a.length === b.length && crypto.timingSafeEqual(a, b);
+  }
+  ```
+
+  Deliveries time out after 5 seconds, are retried once after a network error or a
+  5xx answer, and never follow redirects. The URL must be `http(s)` and resolve to a
+  public address: loopback, private, link-local and similar addresses are refused, both
+  when you save the URL and each time a request is sent.
+
+Notifications are sent after the respondent has their answer, so a slow or failing
+mail server or webhook never affects a submission. Failures are written to the server log.
 
 ### Testing
 

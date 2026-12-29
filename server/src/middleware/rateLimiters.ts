@@ -35,3 +35,11 @@ export const loginLimiter = createLimiter(
   5,
   'Too many login attempts from this IP, please try again in a minute!',
 );
+
+// Saving a webhook URL resolves its host and "Send test" makes the server call
+// it, so keep both to a human pace: 20 per minute per IP.
+export const webhookActionLimiter = createLimiter(
+  60 * 1000,
+  20,
+  'Too many notification changes from this IP, please try again in a minute!',
+);

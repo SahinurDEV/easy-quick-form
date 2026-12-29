@@ -7,6 +7,7 @@ import {
   LinkIcon,
   FilesIcon,
   CopyIcon,
+  BellIcon,
 } from 'lucide-react';
 
 import { Button } from '@/components/ui/Button';
@@ -31,6 +32,7 @@ import {
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import ResponsesDialog from './ResponsesDialog';
+import NotificationsDialog from './NotificationsDialog';
 
 export default function DataTableRowActions({ formId }: { formId: string }) {
   const [open, setOpen] = useState(false);
@@ -103,6 +105,18 @@ export default function DataTableRowActions({ formId }: { formId: string }) {
             <span>Show Responses</span>
           </DropdownMenuItem>
         </ResponsesDialog>
+        <NotificationsDialog
+          formId={formId}
+          closeHandler={() => setOpen(false)}
+        >
+          <DropdownMenuItem
+            className="flex items-center gap-2"
+            onSelect={e => e.preventDefault()}
+          >
+            <BellIcon className="h-4 w-4 text-muted-foreground" />
+            <span>Notifications</span>
+          </DropdownMenuItem>
+        </NotificationsDialog>
         <DropdownMenuItem
           className="flex items-center gap-2"
           onClick={() => navigate(formId + '/edit')}

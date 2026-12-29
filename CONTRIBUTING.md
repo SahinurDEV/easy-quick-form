@@ -48,8 +48,8 @@ as an Authorized JavaScript origin (no redirect URIs needed), then put the clien
 `GOOGLE_CLIENT_SECRET` (server only). While the consent screen is in "Testing" mode, add your
 Google account as a test user.
 
-ImgBB/Cloudinary are **optional** (without them avatars go to local disk). SMTP is no longer
-used. API tests don't need Google: they create users directly (see `server/src/test/helpers.ts`).
+ImgBB/Cloudinary are **optional** (without them avatars go to local disk). SMTP is **optional**
+too: it is only used for the per-form "new response" emails. API tests don't need Google: they create users directly (see `server/src/test/helpers.ts`).
 
 Prefer containers? `docker compose up --build` starts MongoDB, the API and the client
 (client on `http://localhost:8080`).

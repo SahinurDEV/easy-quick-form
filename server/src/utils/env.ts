@@ -5,6 +5,10 @@ import { z } from 'zod';
 // server.ts) guarantees the rest of the app sees a validated config.
 dotenv.config();
 
+// Treat an empty value (as in .env.example or docker compose) the same as unset.
+const emptyToUndefined = (value: unknown) => (value === '' ? undefined : value);
+const optionalString = z.preprocess(emptyToUndefined, z.string().optional());
+
 const envSchema = z.object({
   NODE_ENV: z
     .enum(['development', 'production', 'test'])
@@ -30,6 +34,23 @@ const envSchema = z.object({
   CLOUDINARY_CLOUD_NAME: z.string().optional(),
   CLOUDINARY_API_KEY: z.string().optional(),
   CLOUDINARY_API_SECRET: z.string().optional(),
+
+  // SMTP for "new response" emails. The feature is off unless SMTP_HOST and
+  // SMTP_FROM are both set.
+  SMTP_HOST: optionalString,
+  SMTP_PORT: z.preprocess(
+    emptyToUndefined,
+    z.coerce.number().int().min(1).max(65535).default(587),
+  ),
+  // true = implicit TLS (port 465). Defaults to true only for port 465;
+  // other ports upgrade with STARTTLS when the server offers it.
+  SMTP_SECURE: z.preprocess(
+    emptyToUndefined,
+    z.enum(['true', 'false']).optional(),
+  ),
+  SMTP_USER: optionalString,
+  SMTP_PASS: optionalString,
+  SMTP_FROM: optionalString,
 });
 
 const parsed = envSchema.safeParse(process.env);

@@ -14,6 +14,7 @@ const openapiSpec = {
     { name: 'User' },
     { name: 'Forms' },
     { name: 'Form Responses' },
+    { name: 'Form Notifications' },
   ],
   components: {
     securitySchemes: {
@@ -37,6 +38,66 @@ const openapiSpec = {
             type: 'object',
             properties: {
               user: { $ref: '#/components/schemas/User' },
+            },
+          },
+        },
+      },
+      NotificationSettings: {
+        type: 'object',
+        properties: {
+          emailOnResponse: { type: 'boolean' },
+          emailAvailable: {
+            type: 'boolean',
+            description: 'False when the server has no SMTP settings',
+          },
+          email: {
+            type: 'string',
+            format: 'email',
+            nullable: true,
+            description: 'Address the emails go to (the owner account)',
+          },
+          webhookUrl: { type: 'string', format: 'uri', nullable: true },
+          webhookSecret: {
+            type: 'string',
+            nullable: true,
+            description:
+              'Key for the HMAC-SHA256 signature sent in X-EQF-Signature',
+          },
+        },
+      },
+      NotificationSettingsResponse: {
+        type: 'object',
+        properties: {
+          status: { type: 'string', example: 'success' },
+          data: {
+            type: 'object',
+            properties: {
+              notifications: {
+                $ref: '#/components/schemas/NotificationSettings',
+              },
+            },
+          },
+        },
+      },
+      WebhookPayload: {
+        type: 'object',
+        description:
+          'Body the server POSTs to a form\'s webhook URL. The header X-EQF-Signature is "sha256=" followed by the hex HMAC-SHA256 of the raw body with the form\'s webhook secret.',
+        properties: {
+          event: { type: 'string', enum: ['response.created', 'webhook.test'] },
+          formId: { type: 'string' },
+          formName: { type: 'string' },
+          responseId: { type: 'string', nullable: true },
+          submittedAt: { type: 'string', format: 'date-time' },
+          answers: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                question: { type: 'string', description: 'Plain text' },
+                type: { type: 'string', nullable: true },
+                answer: { description: 'Stored value, any JSON type' },
+              },
             },
           },
         },
@@ -242,6 +303,157 @@ const openapiSpec = {
           },
         ],
         responses: { 201: { description: 'Created' } },
+      },
+    },
+    '/forms/{id}/notifications': {
+      get: {
+        tags: ['Form Notifications'],
+        summary: 'Get the notification settings of a form (owner only)',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          {
+            name: 'id',
+            in: 'path',
+            required: true,
+            schema: { type: 'string' },
+          },
+        ],
+        responses: {
+          200: {
+            description: 'OK',
+            content: {
+              'application/json': {
+                schema: {
+                  $ref: '#/components/schemas/NotificationSettingsResponse',
+                },
+              },
+            },
+          },
+          404: { description: 'Not found, or not your form' },
+        },
+      },
+      patch: {
+        tags: ['Form Notifications'],
+        summary: 'Change the notification settings of a form (owner only)',
+        description:
+          'webhookUrl must be http(s) and resolve to a public address; an empty string or null removes the webhook. A signing secret is created with the first URL. emailOnResponse can only be turned on when the server has SMTP settings.',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          {
+            name: 'id',
+            in: 'path',
+            required: true,
+            schema: { type: 'string' },
+          },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  emailOnResponse: { type: 'boolean' },
+                  webhookUrl: { type: 'string', nullable: true },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: {
+            description: 'OK',
+            content: {
+              'application/json': {
+                schema: {
+                  $ref: '#/components/schemas/NotificationSettingsResponse',
+                },
+              },
+            },
+          },
+          400: { description: 'Validation failed (see errors)' },
+          404: { description: 'Not found, or not your form' },
+        },
+      },
+    },
+    '/forms/{id}/notifications/webhook-secret': {
+      post: {
+        tags: ['Form Notifications'],
+        summary: 'Replace the webhook signing secret (owner only)',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          {
+            name: 'id',
+            in: 'path',
+            required: true,
+            schema: { type: 'string' },
+          },
+        ],
+        responses: {
+          200: {
+            description: 'OK',
+            content: {
+              'application/json': {
+                schema: {
+                  $ref: '#/components/schemas/NotificationSettingsResponse',
+                },
+              },
+            },
+          },
+          400: { description: 'The form has no webhook URL' },
+          404: { description: 'Not found, or not your form' },
+        },
+      },
+    },
+    '/forms/{id}/notifications/webhook-test': {
+      post: {
+        tags: ['Form Notifications'],
+        summary: 'Send a test request to the saved webhook URL (owner only)',
+        description:
+          'Sends one signed request with event "webhook.test" (5 s timeout, no retry, redirects not followed) and reports the outcome.',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          {
+            name: 'id',
+            in: 'path',
+            required: true,
+            schema: { type: 'string' },
+          },
+        ],
+        responses: {
+          200: {
+            description: 'The test was attempted; see result',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    status: { type: 'string', example: 'success' },
+                    data: {
+                      type: 'object',
+                      properties: {
+                        result: {
+                          type: 'object',
+                          properties: {
+                            ok: { type: 'boolean' },
+                            status: {
+                              type: 'integer',
+                              nullable: true,
+                              description: 'HTTP status of the endpoint',
+                            },
+                            error: { type: 'string', nullable: true },
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          400: { description: 'The form has no webhook URL' },
+          404: { description: 'Not found, or not your form' },
+        },
       },
     },
   },
