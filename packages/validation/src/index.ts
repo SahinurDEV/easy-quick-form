@@ -299,4 +299,15 @@ export const fileUploadExtensions = (
     kinds.includes(FILE_UPLOAD_TYPES[extension].kind),
   );
 
+// ---------------------------------------------------------------------------
+// "Page break" form element
+// ---------------------------------------------------------------------------
+
+/**
+ * Splits a form into steps: the elements after a page break are the next
+ * step, and its label, when it has one, is the title of that step. It is
+ * never a question: it takes no answer and is not part of a response.
+ */
+export const PAGE_BREAK_ELEMENT_TYPE = 'page-break';
+
 export * from './conditionalLogic.js';

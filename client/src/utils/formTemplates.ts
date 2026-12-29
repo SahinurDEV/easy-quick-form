@@ -1,5 +1,9 @@
 import { v4 as uuid } from 'uuid';
 import type { FormElementsType } from '@form-builder/validation/types';
+import {
+  FILE_UPLOAD_DEFAULT_SETTINGS,
+  FILE_UPLOAD_ELEMENT_TYPE,
+} from './fileUpload';
 
 /** Element types that carry a list of options. */
 export const OPTION_ELEMENT_TYPES = [
@@ -13,6 +17,7 @@ export const OPTION_ELEMENT_TYPES = [
 export const NON_REQUIRABLE_ELEMENT_TYPES = [
   'heading',
   'description',
+  'page-break',
   'checkbox',
   'switch',
 ];
@@ -21,6 +26,8 @@ export const NON_REQUIRABLE_ELEMENT_TYPES = [
 export const FORM_ELEMENT_TYPES = [
   'heading',
   'description',
+  // Starts a new step; its label is the title of that step.
+  'page-break',
   'single-line',
   'number',
   'multi-line',
@@ -171,6 +178,44 @@ export const formTemplates: FormTemplate[] = [
       { label: 'What is 12 × 12?', type: 'number', required: true },
     ],
   },
+  {
+    id: 'job-application',
+    name: 'Job application in 3 steps',
+    description:
+      'A multi-step form: about you, your experience, then the details.',
+    elements: [
+      { label: 'About you', type: 'page-break' },
+      {
+        label: 'Tell us who you are. It takes about five minutes.',
+        type: 'description',
+      },
+      { label: 'Full name', type: 'single-line', required: true },
+      { label: 'Email address', type: 'single-line', required: true },
+      { label: 'Phone number', type: 'single-line' },
+      { label: 'Your experience', type: 'page-break' },
+      {
+        label: 'Which role are you applying for?',
+        type: 'dropdown',
+        required: true,
+        options: ['Design', 'Engineering', 'Marketing', 'Support'],
+      },
+      { label: 'Years of experience', type: 'number', required: true },
+      {
+        label: 'Why do you want to work with us?',
+        type: 'multi-line',
+        required: true,
+      },
+      { label: 'Last details', type: 'page-break' },
+      { label: 'When could you start?', type: 'date' },
+      {
+        label: 'How did you hear about us?',
+        type: 'multi-choice',
+        options: ['A friend', 'Social media', 'Job board', 'Other'],
+      },
+      { label: 'Your CV', type: 'file-upload' },
+      { label: 'You may keep my application on file', type: 'checkbox' },
+    ],
+  },
 ];
 
 /** Builds store-ready elements from a template, with new ids on every call. */
@@ -186,5 +231,9 @@ export function createTemplateElements(
       label: optionLabel,
       value: uuid(),
     })),
+    // The same settings a File Upload element gets when it is dragged in.
+    ...(type === FILE_UPLOAD_ELEMENT_TYPE
+      ? { fileUpload: { ...FILE_UPLOAD_DEFAULT_SETTINGS } }
+      : {}),
   }));
 }

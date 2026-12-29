@@ -13,6 +13,7 @@ import {
   FILE_UPLOAD_ELEMENT_TYPE,
   getFileUploadSettings,
 } from '../utils/fileUpload';
+import { PAGE_BREAK_ELEMENT_TYPE } from '../utils/steps';
 
 interface FormPlaygroundStoreType {
   formElements: FormElementsType[];
@@ -48,7 +49,8 @@ export const useFormPlaygroundStore = createWithEqualityFn(
         produce((draft: FormPlaygroundStoreType) => {
           draft.formElements.push({
             id: uuid(),
-            label,
+            // The label of a page break is the title of its step: optional.
+            label: type === PAGE_BREAK_ELEMENT_TYPE ? '' : label,
             type,
             required: false,
             options: [

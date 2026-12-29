@@ -1,4 +1,5 @@
 import type { PipelineStage, Types } from 'mongoose';
+import { PAGE_BREAK_ELEMENT_TYPE } from '@form-builder/validation';
 import type { FormElementsType } from '@form-builder/validation/types';
 import FormResponse from '../models/formResponseModel';
 import { htmlToText } from './notificationContent';
@@ -18,6 +19,8 @@ export const CHOICE_TYPES = [
   'switch',
 ];
 const BOOLEAN_TYPES = ['checkbox', 'switch'];
+// Headings, descriptions and page breaks are not questions.
+const LAYOUT_TYPES = ['heading', 'description', PAGE_BREAK_ELEMENT_TYPE];
 const NUMBER_TYPES = ['number'];
 const DATE_TYPES = ['date', 'date-range'];
 const FILE_TYPES = ['file-upload'];
@@ -139,7 +142,7 @@ const answerableElements = (elements: unknown[]) =>
       element !== null &&
       typeof (element as FormElementsType).id === 'string' &&
       typeof (element as FormElementsType).type === 'string' &&
-      !['heading', 'description'].includes((element as FormElementsType).type),
+      !LAYOUT_TYPES.includes((element as FormElementsType).type),
   );
 
 /**
@@ -179,6 +182,8 @@ const answerStages = (
     { $match: { form: formId } },
     { $project: { createdAt: 1, response: 1 } },
     { $unwind: { path: '$response', includeArrayIndex: 'position' } },
+    // Never stored by this server; left out all the same.
+    { $match: { 'response.elementType': { $ne: PAGE_BREAK_ELEMENT_TYPE } } },
     {
       $project: {
         createdAt: 1,

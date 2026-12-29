@@ -9,6 +9,7 @@ import {
   ListTodoIcon,
   PaperclipIcon,
   PencilLineIcon,
+  SeparatorHorizontalIcon,
   TextIcon,
   ToggleRightIcon,
   TypeIcon,
@@ -37,6 +38,11 @@ const elementGroups = [
       {
         text: 'Description',
         Icon: PencilLineIcon,
+      },
+      {
+        // Starts a new step: the form then shows one step at a time.
+        text: 'Page Break',
+        Icon: SeparatorHorizontalIcon,
       },
     ],
   },

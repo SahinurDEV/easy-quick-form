@@ -468,3 +468,38 @@ describe('responses that lack some questions (conditional logic)', () => {
     );
   });
 });
+
+describe('page breaks', () => {
+  it('never become a column, even if a response holds one', () => {
+    const responses: FormResponse[] = [
+      {
+        createdAt: submittedAt,
+        response: [
+          {
+            elementType: 'single-line',
+            question: '<p>Name</p>',
+            answer: 'Ada',
+          },
+          {
+            elementId: 'step-2',
+            elementType: 'page-break',
+            question: '<p>Your address</p>',
+            answer: null,
+          },
+          {
+            elementType: 'single-line',
+            question: '<p>City</p>',
+            answer: 'Dhaka',
+          },
+        ],
+      },
+    ];
+
+    expect(responsesToCsv(responses)).toBe(
+      `Name,City,Submitted At\r\nAda,Dhaka,${submittedAt}`,
+    );
+    expect(
+      responsesToTable(responses).columns.map(column => column.header),
+    ).toEqual(['Name', 'City']);
+  });
+});
