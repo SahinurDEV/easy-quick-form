@@ -1,8 +1,8 @@
 import mongoose from 'mongoose';
 import { env } from './env';
 
-// Cache the connection promise on globalThis so serverless invocations that
-// reuse a warm instance (e.g. on Vercel) don't open a new connection each time.
+// Cache the connection promise on globalThis so repeated calls (and test
+// suites that import the app more than once) reuse a single connection.
 const globalForMongoose = globalThis as unknown as {
   mongooseConn?: Promise<typeof mongoose>;
 };

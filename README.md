@@ -15,11 +15,11 @@
 </p>
 
 <p align="center">
-  <a href="https://easy-quick-form.vercel.app"><b>🚀 Live demo</b></a>
+  <a href="https://eqf.sahinur.dev"><b>🚀 Live demo</b></a>
   &nbsp;·&nbsp;
   <a href="#-quick-start"><b>⚡ Quick start</b></a>
   &nbsp;·&nbsp;
-  <a href="https://easy-quick-form-api.vercel.app/api/docs/"><b>📚 API docs</b></a>
+  <a href="https://eqf.sahinur.dev/api/docs/"><b>📚 API docs</b></a>
   &nbsp;·&nbsp;
   <a href="./CONTRIBUTING.md"><b>🤝 Contribute</b></a>
 </p>
@@ -89,8 +89,7 @@ for the full setup without Docker.
 
 > **Note:** profile pictures are uploaded to ImgBB when `IMGBB_API_KEY` is set, otherwise
 > to Cloudinary when the `CLOUDINARY_*` env vars are set, and otherwise to the server's
-> local disk (fine for local development). On Vercel, avatar uploads return `503` unless
-> ImgBB or Cloudinary is configured.
+> local disk (fine for local development and single-server installs).
 
 ## Tech stack
 
@@ -196,42 +195,23 @@ Run from the repo root:
 | `pnpm build`   | Build all workspace packages              |
 | `pnpm preview` | Preview the production builds             |
 
-## Deploying to Vercel
+## Deploying
 
-The live demo runs as two Vercel projects built from this monorepo (both are connected
-to the GitHub repo, so every push to `main` redeploys them):
+The live instance at **https://eqf.sahinur.dev** is self-hosted with Docker Compose
+on one server, behind nginx with Let's Encrypt HTTPS. Deploys are automatic:
 
-| Project               | Root directory | What it is                                                                                                          |
-| --------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `easy-quick-form`     | `client`       | Vite static build; `client/vercel.json` adds the SPA fallback rewrite to `index.html`                               |
-| `easy-quick-form-api` | `server`       | Express app as a single serverless function (`server/api/index.js`); `server/vercel.json` rewrites every path to it |
+1. Every push and pull request runs **CI** (GitHub Actions: formatting, type-check,
+   server and client tests, lint, build).
+2. A timer on the server notices a new commit on `main`, waits until CI has passed on
+   it, then rebuilds and restarts the containers.
+3. If the new version does not answer its health check, the server goes back to the
+   previous commit on its own.
 
-Both projects use Node.js 24.x, keep **"Include files outside the root directory"**
-enabled (the shared `packages/validation` lives outside them), and install from the
-workspace root with pnpm. The build commands compile `@form-builder/validation` first.
+So a merged pull request is live a few minutes after its CI turns green, and a red
+build never reaches users.
 
-How the API runs serverless:
-
-- `server/api/index.js` reuses the compiled Express app (`dist/app.js`) without calling
-  `app.listen`, and caches the MongoDB connection across warm invocations
-  (`server/src/utils/db.ts`). `pnpm dev` / Docker still start `src/server.ts` as before.
-- `trust proxy` is enabled on Vercel so rate limiting sees the real client IP.
-- The refresh-token cookie is `SameSite=None; Secure`, so it works across the two domains.
-- Swagger UI's static assets are copied into the static output at build time
-  (`server/scripts/copy-swagger-assets.js`).
-
-Environment variables:
-
-- **API:** `DATABASE`, `ACCESS_TOKEN_SECRET`, `REFRESH_TOKEN_SECRET`, `NODE_ENV=production`,
-  `CLIENT_URL` (the client origin, for CORS), `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`
-  (required: sign-in is Google-only). Optional: `IMGBB_API_KEY` or `CLOUDINARY_*` (avatar
-  uploads; without them uploads answer `503`). The `SMTP_*` variables are no longer used.
-- **Client:** `VITE_BACKEND_BASE_URL` (e.g. `https://<api-domain>/api/v1`), `VITE_SECRET_KEY`,
-  and `VITE_GOOGLE_CLIENT_ID` (same value as `GOOGLE_CLIENT_ID`). `VITE_*` values
-  are baked into the public JS bundle, so never put real secrets in them.
-
-To deploy your own copy: create the two projects with the root directories above, set the
-env vars, then run `vercel deploy --prod` from the repo root (or push to the connected repo).
+Want to run your own instance? Everything you need (production Compose overrides,
+nginx site, deploy script and systemd timer) is in [`deploy/`](./deploy/README.md).
 
 ## API reference
 

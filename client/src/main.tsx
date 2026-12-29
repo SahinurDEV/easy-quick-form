@@ -27,15 +27,16 @@ const queryClient = new QueryClient({
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <GoogleOAuthProvider clientId={import.meta.env.VITE_GOOGLE_CLIENT_ID}>
-      <AuthProvider>
-        <CookiesProvider>
+      {/* AuthProvider reads cookies, so it must sit inside CookiesProvider. */}
+      <CookiesProvider>
+        <AuthProvider>
           <QueryClientProvider client={queryClient}>
             <App />
             <Toaster position="bottom-center" />
             <ReactQueryDevtools />
           </QueryClientProvider>
-        </CookiesProvider>
-      </AuthProvider>
+        </AuthProvider>
+      </CookiesProvider>
     </GoogleOAuthProvider>
   </React.StrictMode>,
 );
