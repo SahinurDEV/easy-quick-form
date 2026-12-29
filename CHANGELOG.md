@@ -8,6 +8,29 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Interface translations: English and বাংলা (Bangla).** A language switch next to the
+  theme switch changes the app (sign-in, builder, My Forms and its dialogs, settings,
+  messages); it starts from the browser's language, falls back to English and is
+  remembered in the browser. Separately, every form has a **Form language** (My Forms →
+  row menu → Limits & protection): Auto (the respondent's browser), English or বাংলা,
+  for the texts the form page adds on its own (Submit, Next / Back, "Step 2 of 4",
+  required and upload messages, the default closed and thank-you texts, the Turnstile
+  note). It is stored as `submission.language`, validated by the server, written only
+  by the owner and returned by `GET /forms/:id` as `language`. An embedded form takes
+  `&lang=bn` or `&lang=en`, which wins over the setting. What the owner wrote is
+  never translated. In Bangla, numbers and dates of the interface use Bangla digits
+  ("ধাপ ২ / ৪"), `<html lang>` is set, and Bangla text is drawn with Noto Sans Bengali.
+  Texts live in typed dictionaries under `client/src/i18n` (a missing key does not
+  compile, and a test compares the languages), loaded per language on demand: a form
+  page downloads the form texts of one language and none of the app's. See "Languages"
+  in the README and "Adding a language" in CONTRIBUTING.
+- Errors of the public form endpoints now carry a stable `code` next to `message`
+  (`FORM_CLOSED`, `REQUIRED_FIELDS`, `TURNSTILE_FAILED`, `TURNSTILE_UNAVAILABLE`,
+  `FILES_UNAVAILABLE`, `UPLOADS_UNAVAILABLE`, `UPLOAD_TOO_LARGE`,
+  `UPLOAD_TYPE_NOT_ALLOWED`, `UPLOAD_EMPTY`), so the form page can say it in the
+  respondent's language. `message` is unchanged. `GET /forms/:id` also returns
+  `customClosedMessage`: the owner's own closed message, or `null` when the default
+  applies.
 - **Multi-step forms.** A new **Page Break** element (Layout Elements) splits a form
   into steps; its text is the optional title of the step it starts. The form page then
   shows one step at a time with Back and Next, "Step 2 of 4" and a progress bar, checks
@@ -98,6 +121,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- On the form page, an error the page does not know is now shown as a general
+  "could not submit" message in the language of the form, instead of the server's
+  English text. The owner's own closed message is still shown as written.
+- On phones, the form page shows Clear and Submit only below the questions (they were
+  also squeezed into the header).
+- Dates in My Forms and in the responses views are written by the browser in the
+  language of the interface (for example "Dec 1, 2026, 10:02 AM"); the `dayjs`
+  dependency of the client is gone.
 - **`POST /forms/{id}/responses` now checks required questions.** Until now only the
   form page did. The server applies the form's conditional logic to the submitted
   answers, drops answers to questions that are hidden for them, and answers 400 when a
@@ -138,6 +169,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- The empty builder said "Drag a element from the right to this area" although the
+  elements are on the left.
 - The client Docker image now passes `VITE_SECRET_KEY` to the build, so the app no
   longer runs without a key for its stored auth state.
 
