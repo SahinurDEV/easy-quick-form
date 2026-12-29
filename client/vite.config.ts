@@ -11,6 +11,11 @@ export default defineConfig({
       '@': path.resolve(__dirname, './src'),
     },
   },
+  // The shared conditional logic is CommonJS and linked from the workspace, so
+  // the dev server has to be told to convert it (the build does that by itself).
+  optimizeDeps: {
+    include: ['@form-builder/validation/logic'],
+  },
   server: {
     host: '0.0.0.0', // Allows access from local network
     port: 4400, // Default port (you can change this if needed)

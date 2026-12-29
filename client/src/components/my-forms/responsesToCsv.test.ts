@@ -362,3 +362,109 @@ describe('responsesToTable', () => {
     ]);
   });
 });
+
+describe('responses that lack some questions (conditional logic)', () => {
+  const entry = (elementId: string, question: string, answer: unknown) => ({
+    elementId,
+    elementType: 'single-line',
+    question: `<p>${question}</p>`,
+    answer,
+  });
+
+  it('leaves the cell of a question that was not asked empty', () => {
+    const responses: FormResponse[] = [
+      {
+        createdAt: submittedAt,
+        response: [entry('plan', 'Plan', 'Free'), entry('note', 'Note', 'hi')],
+      },
+      {
+        createdAt: submittedAt,
+        response: [
+          entry('plan', 'Plan', 'Team'),
+          entry('seats', 'Seats', '12'),
+          entry('note', 'Note', ''),
+        ],
+      },
+      { createdAt: submittedAt, response: [] },
+    ];
+
+    expect(responsesToCsv(responses)).toBe(
+      'Plan,Note,Seats,Submitted At\r\n' +
+        `Free,hi,,${submittedAt}\r\n` +
+        `Team,,12,${submittedAt}\r\n` +
+        `,,,${submittedAt}`,
+    );
+  });
+
+  it('keeps two questions with the same wording apart when one is missing', () => {
+    const responses: FormResponse[] = [
+      // Only the second "Details" was shown here.
+      {
+        createdAt: submittedAt,
+        response: [entry('second', 'Details', 'second only')],
+      },
+      {
+        createdAt: submittedAt,
+        response: [
+          entry('first', 'Details', 'first'),
+          entry('second', 'Details', 'second'),
+        ],
+      },
+      {
+        createdAt: submittedAt,
+        response: [entry('first', 'Details', 'first only')],
+      },
+    ];
+
+    const { columns, rows } = responsesToTable(responses);
+    expect(columns.map(column => column.header)).toEqual([
+      'Details',
+      'Details',
+    ]);
+    const [second, first] = columns.map(column => column.id);
+    expect(
+      rows.map(row => [row.cells.get(first), row.cells.get(second)]),
+    ).toEqual([
+      [undefined, 'second only'],
+      ['first', 'second'],
+      ['first only', undefined],
+    ]);
+  });
+
+  it('puts answers with an element id in the columns older responses made', () => {
+    const old = (question: string, answer: string) => ({
+      elementType: 'single-line',
+      question: `<p>${question}</p>`,
+      answer,
+    });
+    const responses: FormResponse[] = [
+      {
+        createdAt: submittedAt,
+        response: [
+          old('Name', 'Old Ann'),
+          old('Details', 'a'),
+          old('Details', 'b'),
+        ],
+      },
+      {
+        createdAt: submittedAt,
+        response: [
+          entry('name', 'Name', 'New Bob'),
+          entry('first', 'Details', 'c'),
+          entry('second', 'Details', 'd'),
+        ],
+      },
+      {
+        createdAt: submittedAt,
+        response: [entry('second', 'Details', 'e')],
+      },
+    ];
+
+    expect(responsesToCsv(responses)).toBe(
+      'Name,Details,Details,Submitted At\r\n' +
+        `Old Ann,a,b,${submittedAt}\r\n` +
+        `New Bob,c,d,${submittedAt}\r\n` +
+        `,,e,${submittedAt}`,
+    );
+  });
+});

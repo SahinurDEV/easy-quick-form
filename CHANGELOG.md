@@ -8,6 +8,20 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Conditional logic.** Every element in the builder can get a rule, "Show this question
+  when [earlier question] [comparison] [value]", with comparisons that fit the earlier
+  question: is / is not / is any of (multi-choice, dropdown, combobox), includes
+  (checklist), is checked / is not checked (checkbox, switch), = ≠ < ≤ > ≥ (number),
+  is empty / is not empty / equals / contains (text) and is before / is after (date). Up
+  to 10 conditions are joined by "all" or "any". Only questions above can be read, and
+  options are stored by id, so renaming an option keeps a rule working. A rule whose
+  question or option was deleted, or whose question was dragged below, is flagged in
+  the builder and ignored by the form, which then always shows the question. On the form
+  page a hidden question is not rendered, not required and not sent, and loses its
+  answer when it gets hidden. Rules are stored per element as `visibility`
+  (`{ match, conditions: [{ source, operator, value }] }`) and evaluated by one
+  implementation in `packages/validation` that the form page and the server share. See
+  "Conditional logic" in the README.
 - **After-submit settings** per form (My Forms → row menu → Limits & protection →
   "After submitting"): your own thank-you message (plain text, up to 500 characters),
   or a page to send people to instead, and whether to offer "Submit another response".
@@ -73,6 +87,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **`POST /forms/{id}/responses` now checks required questions.** Until now only the
+  form page did. The server applies the form's conditional logic to the submitted
+  answers, drops answers to questions that are hidden for them, and answers 400 when a
+  required question that is shown has no answer. Scripts that post responses directly
+  must send `elementId` with each answer and answer every required question.
+- The responses table and the CSV export put each answer in the column of its form
+  element, so two questions with the same wording stay in their own columns when a
+  response lacks one of them.
 - After a response is sent the public form now shows a thank-you panel in place of the
   questions (it used to keep the filled-in form and show a toast).
 - Only public form pages can be shown inside other sites. The client's nginx

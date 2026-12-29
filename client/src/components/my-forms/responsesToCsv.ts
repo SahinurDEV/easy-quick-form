@@ -1,4 +1,6 @@
 export interface ResponseEntry {
+  /** Id of the form element; missing on responses from before it was kept. */
+  elementId?: string;
   elementType: string;
   question: string;
   answer: unknown;
@@ -131,6 +133,12 @@ export interface ResponseTable {
  * Lays responses out as a table: one column per form element (in the order
  * questions first appear) and one row per response, every answer as text.
  * `formatDate` changes how date answers are written (ISO by default).
+ *
+ * A response need not hold every question: questions hidden by conditional
+ * logic are not part of it, and its row has an empty cell there. Answers are
+ * therefore put in the column of their form element, so two questions with
+ * the same wording stay apart even when one of them is missing; only entries
+ * without an element id (older responses) are matched by their position.
  */
 export function responsesToTable(
   responses: FormResponse[],
@@ -138,6 +146,8 @@ export function responsesToTable(
 ): ResponseTable {
   const columns: Column[] = [];
   const columnsByKey = new Map<string, Column[]>();
+  const columnsByElement = new Map<string, Column>();
+  const elementOfColumn = new Map<Column, string>();
   const rows: ResponseTable['rows'] = [];
 
   for (const response of responses ?? []) {
@@ -158,11 +168,28 @@ export function responsesToTable(
         columnsForKey = [];
         columnsByKey.set(key, columnsForKey);
       }
-      let column = columnsForKey[occurrence];
+      const elementKey =
+        typeof entry.elementId === 'string' && entry.elementId
+          ? `${key}|${entry.elementId}`
+          : null;
+
+      let column = elementKey
+        ? // The column of this element, or else one that older responses
+          // made for the same question and no other element has taken.
+          (columnsByElement.get(elementKey) ??
+          columnsForKey.find(
+            candidate =>
+              !elementOfColumn.has(candidate) && !cells.has(candidate.id),
+          ))
+        : columnsForKey[occurrence];
       if (!column) {
-        column = { id: `${key}#${occurrence}`, header };
+        column = { id: `${key}#${columnsForKey.length}`, header };
         columnsForKey.push(column);
         columns.push(column);
+      }
+      if (elementKey && !elementOfColumn.has(column)) {
+        columnsByElement.set(elementKey, column);
+        elementOfColumn.set(column, elementKey);
       }
       cells.set(column.id, formatAnswer(entry, formatDate));
     }
