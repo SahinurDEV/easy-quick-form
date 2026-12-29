@@ -10,6 +10,7 @@ import {
   AlertDialogTrigger,
   AlertDialogTitle,
 } from '../ui/AlertDialog';
+import { useT } from '../../i18n';
 
 interface Props {
   children: React.ReactNode;
@@ -18,6 +19,7 @@ interface Props {
 
 export default function LogoutAlertDialog({ children, closeHandler }: Props) {
   const logout = useLogout();
+  const { t } = useT();
 
   return (
     <AlertDialog
@@ -28,17 +30,16 @@ export default function LogoutAlertDialog({ children, closeHandler }: Props) {
       <AlertDialogTrigger className="w-full">{children}</AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+          <AlertDialogTitle>{t('common.confirmTitle')}</AlertDialogTitle>
           <AlertDialogDescription>
-            Logging out will end your current session and you will need to enter
-            your credentials again to access your account.
+            {t('logout.description')}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter className="sm:space-x-4">
           <AlertDialogAction onClick={logout}>
-            Yes, log me out
+            {t('logout.confirm')}
           </AlertDialogAction>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

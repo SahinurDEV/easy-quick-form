@@ -16,6 +16,7 @@ import {
   PopoverTrigger,
 } from '@/components/ui/Popover';
 import type { ControllerRenderProps, FieldValues } from 'react-hook-form';
+import { useFormT } from '@/i18n';
 
 // Lower-cased and decomposed, so "ো" matches however the keyboard typed it.
 const fold = (text: string) => text.normalize('NFD').toLowerCase().trim();
@@ -32,6 +33,7 @@ export function Combobox({ options, field }: Props) {
   const [open, setOpen] = React.useState(false);
   const [localValue, setValue] = React.useState('');
   const value: string = field ? (field.value ?? '') : localValue;
+  const { t } = useFormT();
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -44,7 +46,7 @@ export function Combobox({ options, field }: Props) {
         >
           {value
             ? options.find(option => option.value === value)?.label
-            : 'Select an option...'}
+            : t('field.select')}
           <ChevronsUpDownIcon className="ml-2 h-4 w-4 shrink-0 opacity-50" />
         </Button>
       </PopoverTrigger>
@@ -58,8 +60,8 @@ export function Combobox({ options, field }: Props) {
             return label && fold(label).includes(fold(search)) ? 1 : 0;
           }}
         >
-          <CommandInput placeholder="Search an option..." className="h-9" />
-          <CommandEmpty>No option found.</CommandEmpty>
+          <CommandInput placeholder={t('field.search')} className="h-9" />
+          <CommandEmpty>{t('field.noOption')}</CommandEmpty>
           <CommandGroup>
             {options.map(option => (
               <CommandItem

@@ -8,9 +8,13 @@ import FormResponse from '../models/formResponseModel';
 import AppError from '../utils/appError';
 import { prepareFormElements } from '../utils/fileUploadElements';
 import { deleteUploadsForForms } from '../utils/uploadStorage';
-import { closedMessage, getClosedReason } from '../utils/formAvailability';
+import {
+  closedMessage,
+  customClosedMessage,
+  getClosedReason,
+} from '../utils/formAvailability';
 import { requiresTurnstile } from '../utils/turnstile';
-import { afterSubmitSettings } from '../utils/afterSubmit';
+import { afterSubmitSettings, formLanguage } from '../utils/afterSubmit';
 
 const SORTABLE_FIELDS = new Set([
   'name',
@@ -141,6 +145,11 @@ export const getForm = catchAsyncError(
           ...form.toJSON(),
           closed,
           closedMessage: closed ? closedMessage(form) : null,
+          // The owner's own text only: without one the form page shows its
+          // default in the language of the form.
+          customClosedMessage: closed ? customClosedMessage(form) : null,
+          // The language of the page's own texts, or 'auto'.
+          language: formLanguage(form),
           turnstileRequired: requiresTurnstile(form),
           // What the form page does once a response was sent.
           afterSubmit: afterSubmitSettings(form),

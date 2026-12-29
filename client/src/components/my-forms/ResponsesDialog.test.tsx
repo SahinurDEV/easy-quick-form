@@ -56,7 +56,7 @@ const openDialog = async () => {
     </QueryClientProvider>,
   );
   fireEvent.click(screen.getByText('Responses'));
-  await screen.findByText('1 Responses');
+  await screen.findByText('1 Response');
 };
 
 const createObjectURL = vi.fn(() => 'blob:mock');

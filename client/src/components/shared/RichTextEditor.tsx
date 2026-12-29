@@ -27,10 +27,11 @@ import {
 import { Separator } from '../ui/Separator';
 import { Toggle } from '../ui/Toggle';
 import { Button } from '../ui/Button';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import Tooltip from '../ui/Tooltip';
 import { ScrollArea } from '../ui/ScrollArea';
 import type { ControllerRenderProps, FieldValues } from 'react-hook-form';
+import { useFormT } from '../../i18n';
 
 const extensions = [
   StarterKit.configure({
@@ -69,7 +70,6 @@ const extensions = [
     link: false,
     trailingNode: false,
   }),
-  Placeholder.configure({ placeholder: 'Write something …' }),
   Typography,
 ];
 
@@ -79,6 +79,8 @@ interface Props {
 }
 
 const EditorToolbar = ({ className = '', editor }: Props) => {
+  // An answer field of the form page: the texts of a form are enough.
+  const { t } = useFormT();
   if (!editor) return <div className="h-[45px]" />;
 
   // '' (not undefined) when the selection is neither, e.g. in a code block: the
@@ -97,7 +99,7 @@ const EditorToolbar = ({ className = '', editor }: Props) => {
     <div
       className={`flex flex-wrap items-center gap-2 border-b px-2 py-1 ${className}`}
     >
-      <Tooltip title="Undo" asChild>
+      <Tooltip title={t('editor.undo')} asChild>
         <div>
           <Button
             variant="ghost"
@@ -110,7 +112,7 @@ const EditorToolbar = ({ className = '', editor }: Props) => {
           </Button>
         </div>
       </Tooltip>
-      <Tooltip title="Redo" asChild>
+      <Tooltip title={t('editor.redo')} asChild>
         <div>
           <Button
             variant="ghost"
@@ -138,17 +140,19 @@ const EditorToolbar = ({ className = '', editor }: Props) => {
         }}
       >
         <SelectTrigger className="w-32">
-          <SelectValue placeholder="Text style" />
+          <SelectValue placeholder={t('editor.textStyle')} />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value="paragraph">Paragraph</SelectItem>
-          <SelectItem value="1">Heading 1</SelectItem>
-          <SelectItem value="2">Heading 2</SelectItem>
-          <SelectItem value="3">Heading 3</SelectItem>
+          <SelectItem value="paragraph">{t('editor.paragraph')}</SelectItem>
+          {[1, 2, 3].map(level => (
+            <SelectItem value={String(level)} key={level}>
+              {t('editor.heading', { level })}
+            </SelectItem>
+          ))}
         </SelectContent>
       </Select>
       <Separator orientation="vertical" className="mx-1 h-7" />
-      <Tooltip title="Bold" asChild>
+      <Tooltip title={t('editor.bold')} asChild>
         <div>
           <Toggle
             size="sm"
@@ -160,7 +164,7 @@ const EditorToolbar = ({ className = '', editor }: Props) => {
           </Toggle>
         </div>
       </Tooltip>
-      <Tooltip title="Italic" asChild>
+      <Tooltip title={t('editor.italic')} asChild>
         <div>
           <Toggle
             size="sm"
@@ -172,7 +176,7 @@ const EditorToolbar = ({ className = '', editor }: Props) => {
           </Toggle>
         </div>
       </Tooltip>
-      <Tooltip title="Underline" asChild>
+      <Tooltip title={t('editor.underline')} asChild>
         <div>
           <Toggle
             size="sm"
@@ -186,7 +190,7 @@ const EditorToolbar = ({ className = '', editor }: Props) => {
           </Toggle>
         </div>
       </Tooltip>
-      <Tooltip title="Strikethrough" asChild>
+      <Tooltip title={t('editor.strikethrough')} asChild>
         <div>
           <Toggle
             size="sm"
@@ -199,7 +203,7 @@ const EditorToolbar = ({ className = '', editor }: Props) => {
         </div>
       </Tooltip>
       <Separator orientation="vertical" className="mx-1 h-7" />
-      <Tooltip title="Blockquote" asChild>
+      <Tooltip title={t('editor.blockquote')} asChild>
         <div>
           <Toggle
             size="sm"
@@ -212,7 +216,7 @@ const EditorToolbar = ({ className = '', editor }: Props) => {
           </Toggle>
         </div>
       </Tooltip>
-      <Tooltip title="Code" asChild>
+      <Tooltip title={t('editor.code')} asChild>
         <div>
           <Toggle
             size="sm"
@@ -224,7 +228,7 @@ const EditorToolbar = ({ className = '', editor }: Props) => {
           </Toggle>
         </div>
       </Tooltip>
-      <Tooltip title="Code block" asChild>
+      <Tooltip title={t('editor.codeBlock')} asChild>
         <div>
           <Toggle
             size="sm"
@@ -238,7 +242,7 @@ const EditorToolbar = ({ className = '', editor }: Props) => {
         </div>
       </Tooltip>
       <Separator orientation="vertical" className="mx-1 h-7" />
-      <Tooltip title="Bullet list" asChild>
+      <Tooltip title={t('editor.bulletList')} asChild>
         <div>
           <Toggle
             size="sm"
@@ -251,7 +255,7 @@ const EditorToolbar = ({ className = '', editor }: Props) => {
           </Toggle>
         </div>
       </Tooltip>
-      <Tooltip title="Ordered list" asChild>
+      <Tooltip title={t('editor.orderedList')} asChild>
         <div>
           <Toggle
             size="sm"
@@ -265,7 +269,7 @@ const EditorToolbar = ({ className = '', editor }: Props) => {
         </div>
       </Tooltip>
       <Separator orientation="vertical" className="mx-1 h-7" />
-      <Tooltip title="Horizontal line" asChild>
+      <Tooltip title={t('editor.horizontalLine')} asChild>
         <Button
           variant="ghost"
           size="sm"
@@ -274,7 +278,7 @@ const EditorToolbar = ({ className = '', editor }: Props) => {
           <MinusIcon className="h-4 w-4" />
         </Button>
       </Tooltip>
-      <Tooltip title="Clear formatting" asChild>
+      <Tooltip title={t('editor.clearFormatting')} asChild>
         <Button
           variant="ghost"
           size="sm"
@@ -296,9 +300,16 @@ interface EditorProps {
 
 export default function RichTextEditor({ field }: EditorProps) {
   const [isFocused, setIsFocused] = useState(false);
+  const { t } = useFormT();
+  // The editor is set up once, in the language the page is in then.
+  const [placeholder] = useState(() => t('editor.placeholder'));
+  const editorExtensions = useMemo(
+    () => [...extensions, Placeholder.configure({ placeholder })],
+    [placeholder],
+  );
 
   const editor = useEditor({
-    extensions,
+    extensions: editorExtensions,
     // The toolbar reads the editor state while rendering.
     shouldRerenderOnTransaction: true,
     editorProps: {

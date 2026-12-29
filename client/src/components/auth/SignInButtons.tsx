@@ -10,12 +10,14 @@ import { useCookies } from 'react-cookie';
 import { useAuth } from '../../contexts/AuthContext';
 import { getEncryptedData } from '../../utils';
 import { cookieMaxAge } from '../../utils/constants';
+import { useT } from '../../i18n';
 
 export default function SignInButtons() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { setAuth } = useAuth();
   const setCookie = useCookies(['userDetails'])[1];
+  const { t } = useT();
 
   const googleMutation = useMutation({
     mutationFn: (code: string) => axios.post('/auth/google', { code }),
@@ -24,7 +26,7 @@ export default function SignInButtons() {
   const googleLogin = useGoogleLogin({
     flow: 'auth-code',
     onSuccess: async ({ code }) => {
-      const toastId = toast.loading('Signing you in...');
+      const toastId = toast.loading(t('login.signingIn'));
       googleMutation.mutate(code, {
         onSuccess: res => {
           setAuth({ accessToken: res.data.accessToken, ...res.data.data.user });
@@ -32,13 +34,13 @@ export default function SignInButtons() {
             path: '/',
             maxAge: cookieMaxAge,
           });
-          toast.success('Signed in successfully', { id: toastId });
+          toast.success(t('login.done'), { id: toastId });
           navigate(searchParams.get('callbackUrl') ?? '/', { replace: true });
         },
-        onError: () => toast.error('Something went wrong!', { id: toastId }),
+        onError: () => toast.error(t('common.error'), { id: toastId }),
       });
     },
-    onError: () => toast.error('Google sign-in failed!'),
+    onError: () => toast.error(t('login.googleFailed')),
   });
 
   return (
@@ -51,7 +53,7 @@ export default function SignInButtons() {
       onClick={() => googleLogin()}
     >
       <GoogleSvg className="h-5 w-5" />
-      Sign in with Google
+      {t('login.google')}
     </Button>
   );
 }

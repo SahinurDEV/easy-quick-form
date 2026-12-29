@@ -73,7 +73,7 @@ describe('EmbedDialog', () => {
     writeText.mockRejectedValue(new Error('denied'));
     await user.click(screen.getByRole('button', { name: 'Copy link' }));
     await waitFor(() =>
-      expect(toast.error).toHaveBeenCalledWith('Error copying the form link'),
+      expect(toast.error).toHaveBeenCalledWith('Error copying form link'),
     );
   });
 

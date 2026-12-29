@@ -6,6 +6,7 @@ import Input from '../ui/Input';
 import { Button } from '../ui/Button';
 import Tooltip from '../ui/Tooltip';
 import { useFormPlaygroundStore } from '../../stores/formPlaygroundStore';
+import { useT } from '../../i18n';
 
 interface Props {
   type: string;
@@ -20,6 +21,7 @@ export default function Options({ type, id }: Props) {
   const addOption = useFormPlaygroundStore(state => state.addOption);
   const deleteOption = useFormPlaygroundStore(state => state.deleteOption);
   const updateOption = useFormPlaygroundStore(state => state.updateOption);
+  const { t, number } = useT();
 
   return (
     <ul className="space-y-3">
@@ -30,7 +32,7 @@ export default function Options({ type, id }: Props) {
           ) : type === 'multi-choice' ? (
             <CircleIcon className="h-4 w-4 opacity-50" />
           ) : (
-            <span className="text-sm">{i + 1}.</span>
+            <span className="text-sm">{number(i + 1)}.</span>
           )}
           <Input
             className="h-8 rounded-none border-0 border-b px-0 shadow-none"
@@ -39,7 +41,7 @@ export default function Options({ type, id }: Props) {
             onFocus={e => e.target.select()}
           />
           {options.length > 1 ? (
-            <Tooltip asChild title="Remove">
+            <Tooltip asChild title={t('common.remove')}>
               <Button
                 type="button"
                 size="icon"
@@ -61,7 +63,7 @@ export default function Options({ type, id }: Props) {
           onClick={() => addOption(id)}
         >
           <PlusIcon className="h-5 w-5" />
-          <span>Add option</span>
+          <span>{t('builder.addOption')}</span>
         </Button>
       </li>
     </ul>

@@ -49,6 +49,8 @@ interface Props {
   closeHandler: () => void;
 }
 
+import { useT, type Translator, type AppKey } from '../../i18n';
+
 const isHttpUrl = (value: string) => {
   try {
     const { protocol } = new URL(value);
@@ -73,6 +75,7 @@ export default function NotificationsDialog({
   closeHandler,
 }: Props) {
   const [open, setOpen] = useState(false);
+  const { t } = useT();
 
   return (
     <Dialog
@@ -85,10 +88,8 @@ export default function NotificationsDialog({
       <DialogTrigger asChild>{children}</DialogTrigger>
       <DialogContent className="max-h-[90vh] overflow-y-auto bg-background text-foreground">
         <DialogHeader>
-          <DialogTitle>Notifications</DialogTitle>
-          <DialogDescription>
-            Get told when someone submits this form.
-          </DialogDescription>
+          <DialogTitle>{t('actions.notifications')}</DialogTitle>
+          <DialogDescription>{t('notify.description')}</DialogDescription>
         </DialogHeader>
         {open && <NotificationSettingsForm formId={formId} />}
       </DialogContent>
@@ -99,6 +100,7 @@ export default function NotificationsDialog({
 function NotificationSettingsForm({ formId }: { formId: string }) {
   const axiosPrivate = useAxiosPrivate();
   const queryClient = useQueryClient();
+  const { t } = useT();
   const queryKey = ['forms', formId, 'notifications'];
 
   const { data, isPending, isError } = useQuery<NotificationSettings>({
@@ -112,7 +114,11 @@ function NotificationSettingsForm({ formId }: { formId: string }) {
 
   if (isPending)
     return (
-      <img src={LoadingSvg} alt="Loading Spinner" className="mx-auto h-20" />
+      <img
+        src={LoadingSvg}
+        alt={t('common.loading')}
+        className="mx-auto h-20"
+      />
     );
   if (isError) return <Error fullScreen={false} />;
 
@@ -141,6 +147,7 @@ interface SectionProps {
 
 function EmailSection({ settings, basePath, onSaved }: SectionProps) {
   const axiosPrivate = useAxiosPrivate();
+  const { t } = useT();
   const { mutate, isPending } = useMutation({
     mutationFn: (emailOnResponse: boolean) =>
       axiosPrivate
@@ -149,22 +156,18 @@ function EmailSection({ settings, basePath, onSaved }: SectionProps) {
     onSuccess: saved => {
       onSaved(saved);
       toast.success(
-        saved.emailOnResponse
-          ? 'Email notifications turned on'
-          : 'Email notifications turned off',
+        t(saved.emailOnResponse ? 'notify.emailOn' : 'notify.emailOff'),
       );
     },
     onError: error =>
-      toast.error(
-        fieldError(error, 'emailOnResponse', 'Error saving notifications'),
-      ),
+      toast.error(fieldError(error, 'emailOnResponse', t('notify.saveError'))),
   });
 
   return (
     <section className="rounded-lg border border-border bg-card p-4 text-card-foreground">
       <div className="flex items-center justify-between gap-4">
         <Label htmlFor="notify-email" className="text-sm font-medium">
-          Email me new responses
+          {t('notify.emailLabel')}
         </Label>
         <Switch
           id="notify-email"
@@ -176,9 +179,9 @@ function EmailSection({ settings, basePath, onSaved }: SectionProps) {
       <p className="mt-2 text-sm text-muted-foreground">
         {settings.emailAvailable
           ? settings.email
-            ? `The answers are sent to ${settings.email}.`
-            : 'The answers are sent to your account email.'
-          : 'Email is not set up on this server. The administrator needs to add SMTP settings before this can be turned on.'}
+            ? t('notify.emailTo', { email: settings.email })
+            : t('notify.emailToAccount')
+          : t('notify.emailUnavailable')}
       </p>
     </section>
   );
@@ -186,6 +189,8 @@ function EmailSection({ settings, basePath, onSaved }: SectionProps) {
 
 function WebhookSection({ settings, basePath, onSaved }: SectionProps) {
   const axiosPrivate = useAxiosPrivate();
+  const translator = useT();
+  const { t, rich } = translator;
   const savedUrl = settings.webhookUrl ?? '';
 
   const [url, setUrl] = useState(savedUrl);
@@ -204,10 +209,14 @@ function WebhookSection({ settings, basePath, onSaved }: SectionProps) {
         .then(res => res.data.data.notifications as NotificationSettings),
     onSuccess: saved => {
       onSaved(saved);
-      toast.success(saved.webhookUrl ? 'Webhook saved' : 'Webhook removed');
+      toast.success(
+        t(saved.webhookUrl ? 'notify.webhookSaved' : 'notify.webhookRemoved'),
+      );
     },
     onError: error =>
-      setUrlError(fieldError(error, 'webhookUrl', 'Error saving the webhook')),
+      setUrlError(
+        fieldError(error, 'webhookUrl', t('notify.webhookSaveError')),
+      ),
   });
 
   const regenerateMutation = useMutation({
@@ -218,9 +227,9 @@ function WebhookSection({ settings, basePath, onSaved }: SectionProps) {
     onSuccess: saved => {
       onSaved(saved);
       setConfirmRegenerate(false);
-      toast.success('New signing secret created');
+      toast.success(t('notify.secretCreated'));
     },
-    onError: () => toast.error('Error creating a new secret'),
+    onError: () => toast.error(t('notify.secretCreateError')),
   });
 
   const testMutation = useMutation({
@@ -234,14 +243,14 @@ function WebhookSection({ settings, basePath, onSaved }: SectionProps) {
       setTestResult({
         ok: false,
         status: null,
-        error: fieldError(error, 'webhookUrl', 'The test could not be sent'),
+        error: fieldError(error, 'webhookUrl', t('notify.testError')),
       }),
   });
 
   const save = (event: React.FormEvent) => {
     event.preventDefault();
     if (trimmedUrl && !isHttpUrl(trimmedUrl)) {
-      setUrlError('Enter a valid URL starting with http:// or https://');
+      setUrlError(t('notify.urlInvalid'));
       return;
     }
     setUrlError('');
@@ -251,9 +260,9 @@ function WebhookSection({ settings, basePath, onSaved }: SectionProps) {
   const copySecret = async () => {
     try {
       await navigator.clipboard.writeText(settings.webhookSecret ?? '');
-      toast.success('Secret copied to clipboard');
+      toast.success(t('notify.secretCopied'));
     } catch {
-      toast.error('Error copying the secret');
+      toast.error(t('notify.secretCopyError'));
     }
   };
 
@@ -261,7 +270,7 @@ function WebhookSection({ settings, basePath, onSaved }: SectionProps) {
     <section className="space-y-4 rounded-lg border border-border bg-card p-4 text-card-foreground">
       <form onSubmit={save} className="space-y-2" noValidate>
         <Label htmlFor="notify-webhook-url" className="text-sm font-medium">
-          Webhook URL
+          {t('notify.webhookUrl')}
         </Label>
         <div className="flex gap-2">
           <Input
@@ -281,10 +290,11 @@ function WebhookSection({ settings, basePath, onSaved }: SectionProps) {
           />
           <Button
             type="submit"
+            className="shrink-0 whitespace-nowrap"
             disabled={!isDirty}
             isLoading={saveMutation.isPending}
           >
-            {savedUrl && !trimmedUrl ? 'Remove' : 'Save'}
+            {t(savedUrl && !trimmedUrl ? 'common.remove' : 'common.save')}
           </Button>
         </div>
         {urlError ? (
@@ -293,9 +303,7 @@ function WebhookSection({ settings, basePath, onSaved }: SectionProps) {
           </p>
         ) : null}
         <p id="notify-webhook-help" className="text-sm text-muted-foreground">
-          Each new response is sent to this address as a JSON POST request. It
-          must be a public http(s) address. Leave it empty to turn the webhook
-          off.
+          {t('notify.webhookHelp')}
         </p>
       </form>
 
@@ -303,7 +311,7 @@ function WebhookSection({ settings, basePath, onSaved }: SectionProps) {
         <>
           <div className="space-y-2 border-t border-border pt-4">
             <Label htmlFor="notify-webhook-secret" className="font-medium">
-              Signing secret
+              {t('notify.secret')}
             </Label>
             <div className="flex flex-wrap gap-2">
               <Input
@@ -318,7 +326,9 @@ function WebhookSection({ settings, basePath, onSaved }: SectionProps) {
                 type="button"
                 variant="outline"
                 size="icon"
-                aria-label={showSecret ? 'Hide secret' : 'Show secret'}
+                aria-label={t(
+                  showSecret ? 'notify.hideSecret' : 'notify.showSecret',
+                )}
                 onClick={() => setShowSecret(prev => !prev)}
               >
                 {showSecret ? (
@@ -331,18 +341,25 @@ function WebhookSection({ settings, basePath, onSaved }: SectionProps) {
                 type="button"
                 variant="outline"
                 size="icon"
-                aria-label="Copy secret"
+                aria-label={t('notify.copySecret')}
                 onClick={copySecret}
               >
                 <CopyIcon className="h-4 w-4" />
               </Button>
             </div>
             <p className="text-sm text-muted-foreground">
-              Every request has an{' '}
-              <code className="font-mono text-foreground">X-EQF-Signature</code>{' '}
-              header: <code className="font-mono text-foreground">sha256=</code>{' '}
-              followed by the HMAC-SHA256 of the request body with this secret.
-              Check it to be sure a request really comes from this form.
+              {rich('notify.secretHelp', {
+                header: (
+                  <code key="header" className="font-mono text-foreground">
+                    X-EQF-Signature
+                  </code>
+                ),
+                prefix: (
+                  <code key="prefix" className="font-mono text-foreground">
+                    sha256=
+                  </code>
+                ),
+              })}
             </p>
             <div className="flex flex-wrap items-center gap-2">
               <Button
@@ -359,7 +376,11 @@ function WebhookSection({ settings, basePath, onSaved }: SectionProps) {
                 {!regenerateMutation.isPending && (
                   <RefreshCwIcon className="mr-2 h-4 w-4" />
                 )}
-                {confirmRegenerate ? 'Yes, replace the secret' : 'Regenerate'}
+                {t(
+                  confirmRegenerate
+                    ? 'notify.regenerateConfirm'
+                    : 'notify.regenerate',
+                )}
               </Button>
               {confirmRegenerate ? (
                 <>
@@ -370,10 +391,10 @@ function WebhookSection({ settings, basePath, onSaved }: SectionProps) {
                     disabled={regenerateMutation.isPending}
                     onClick={() => setConfirmRegenerate(false)}
                   >
-                    Cancel
+                    {t('common.cancel')}
                   </Button>
                   <span className="text-sm text-muted-foreground">
-                    The current secret stops working at once.
+                    {t('notify.regenerateWarning')}
                   </span>
                 </>
               ) : null}
@@ -393,11 +414,11 @@ function WebhookSection({ settings, basePath, onSaved }: SectionProps) {
                 {!testMutation.isPending && (
                   <SendIcon className="mr-2 h-4 w-4" />
                 )}
-                Send test
+                {t('notify.sendTest')}
               </Button>
               {isDirty ? (
                 <span className="text-sm text-muted-foreground">
-                  Save the URL first.
+                  {t('notify.saveFirst')}
                 </span>
               ) : null}
             </div>
@@ -414,7 +435,7 @@ function WebhookSection({ settings, basePath, onSaved }: SectionProps) {
                 ) : (
                   <XCircleIcon className="mt-0.5 h-4 w-4 shrink-0" />
                 )}
-                <span>{describeTestResult(testResult)}</span>
+                <span>{describeTestResult(testResult, translator)}</span>
               </p>
             ) : null}
           </div>
@@ -424,11 +445,20 @@ function WebhookSection({ settings, basePath, onSaved }: SectionProps) {
   );
 }
 
-function describeTestResult({ ok, status, error }: WebhookTestResult) {
-  if (ok) return `Delivered. The endpoint answered with HTTP ${status}.`;
+function describeTestResult(
+  { ok, status, error }: WebhookTestResult,
+  { t }: Translator<AppKey>,
+) {
+  // An HTTP status is a code, not a quantity: it keeps its Latin digits.
+  if (ok) return t('notify.testDelivered', { status: String(status) });
   if (status !== null)
-    return `Not accepted. The endpoint answered with HTTP ${status}${
-      status >= 300 && status < 400 ? ' (redirects are not followed)' : ''
-    }.`;
-  return `Not delivered. ${error ?? 'The endpoint could not be reached'}.`;
+    return t(
+      status >= 300 && status < 400
+        ? 'notify.testRedirect'
+        : 'notify.testRejected',
+      { status: String(status) },
+    );
+  return t('notify.testFailed', {
+    reason: error ?? t('notify.testUnreachable'),
+  });
 }

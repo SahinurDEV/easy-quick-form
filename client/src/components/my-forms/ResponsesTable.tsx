@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { format } from 'date-fns';
 import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
 
 import LoadingSvg from '@/assets/loading.svg';
@@ -8,6 +7,7 @@ import useAxiosPrivate from '../../hooks/useAxiosPrivate';
 import Error from '../../pages/Error';
 import { Button } from '../ui/Button';
 import { responsesToTable, type FormResponse } from './responsesToCsv';
+import { useT } from '../../i18n';
 
 const PAGE_SIZE = 20;
 
@@ -16,16 +16,11 @@ type Page = {
   total: number;
 };
 
-const formatDate = (value: unknown) => {
-  if (value === null || value === undefined) return '';
-  const date = new Date(value as string);
-  return Number.isNaN(date.getTime()) ? String(value) : format(date, 'PP');
-};
-
 /** One row per response, one column per question; pages come from the server. */
 export default function ResponsesTable({ formId }: { formId: string }) {
   const axiosPrivate = useAxiosPrivate();
   const [page, setPage] = useState(0);
+  const { t, date } = useT();
 
   const { data, isPending, isError, isPlaceholderData } = useQuery<Page>({
     queryKey: ['forms', formId, 'responses', 'page', page],
@@ -37,15 +32,24 @@ export default function ResponsesTable({ formId }: { formId: string }) {
   });
 
   const table = useMemo(
-    () => responsesToTable(data?.responses ?? [], formatDate),
-    [data],
+    () =>
+      responsesToTable(
+        data?.responses ?? [],
+        (value: unknown) => {
+          if (value === null || value === undefined) return '';
+          // Not a date after all: shown as it was stored.
+          return date(value as string) || String(value);
+        },
+        { yes: t('common.yes'), no: t('common.no') },
+      ),
+    [data, t, date],
   );
 
   if (isPending)
     return (
       <img
         src={LoadingSvg}
-        alt="Loading Spinner"
+        alt={t('common.loading')}
         className="mx-auto my-8 h-20"
       />
     );
@@ -61,7 +65,7 @@ export default function ResponsesTable({ formId }: { formId: string }) {
         // Scrolls both ways inside the dialog; reachable with the keyboard.
         tabIndex={0}
         role="region"
-        aria-label="Responses table"
+        aria-label={t('responses.tableLabel')}
         className="max-h-[55vh] overflow-auto rounded-md border border-border focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
       >
         <table
@@ -76,7 +80,7 @@ export default function ResponsesTable({ formId }: { formId: string }) {
                 scope="col"
                 className="whitespace-nowrap px-3 py-2 font-medium"
               >
-                Submitted
+                {t('responses.submitted')}
               </th>
               {table.columns.map(column => (
                 <th
@@ -98,7 +102,10 @@ export default function ResponsesTable({ formId }: { formId: string }) {
               >
                 <td className="whitespace-nowrap px-3 py-2 text-muted-foreground">
                   {row.submittedAt
-                    ? format(new Date(row.submittedAt), 'PP p')
+                    ? date(row.submittedAt, {
+                        dateStyle: 'medium',
+                        timeStyle: 'short',
+                      })
                     : ''}
                 </td>
                 {table.columns.map(column => {
@@ -123,7 +130,7 @@ export default function ResponsesTable({ formId }: { formId: string }) {
 
       <div className="flex items-center justify-between gap-3 text-sm">
         <span className="text-muted-foreground" aria-live="polite">
-          {first}-{last} of {data.total}, newest first
+          {t('responses.range', { first, last, total: data.total })}
         </span>
         <div className="flex items-center gap-2">
           <Button
@@ -134,12 +141,10 @@ export default function ResponsesTable({ formId }: { formId: string }) {
             disabled={page === 0}
             onClick={() => setPage(prev => prev - 1)}
           >
-            <span className="sr-only">Previous page</span>
+            <span className="sr-only">{t('responses.previousPage')}</span>
             <ChevronLeftIcon className="h-4 w-4" />
           </Button>
-          <span>
-            Page {page + 1} of {pageCount}
-          </span>
+          <span>{t('table.page', { page: page + 1, total: pageCount })}</span>
           <Button
             type="button"
             variant="outline"
@@ -148,7 +153,7 @@ export default function ResponsesTable({ formId }: { formId: string }) {
             disabled={page + 1 >= pageCount}
             onClick={() => setPage(prev => prev + 1)}
           >
-            <span className="sr-only">Next page</span>
+            <span className="sr-only">{t('responses.nextPage')}</span>
             <ChevronRightIcon className="h-4 w-4" />
           </Button>
         </div>

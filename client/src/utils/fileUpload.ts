@@ -103,11 +103,20 @@ export const describeKinds = (kinds: FileUploadKind[]) =>
     .map(({ description }) => description)
     .join(', ');
 
-export const formatFileSize = (bytes: number) => {
+/** "1.5 MB"; with a language, in its digits ("১.৫ MB"). */
+export const formatFileSize = (bytes: number, locale?: string) => {
   if (!Number.isFinite(bytes) || bytes < 0) return '';
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  const show = (value: number, digits = 0) =>
+    locale
+      ? new Intl.NumberFormat(locale, {
+          minimumFractionDigits: digits,
+          maximumFractionDigits: digits,
+          useGrouping: false,
+        }).format(value)
+      : value.toFixed(digits);
+  if (bytes < 1024) return `${show(bytes)} B`;
+  if (bytes < 1024 * 1024) return `${show(Math.round(bytes / 1024))} KB`;
+  return `${show(bytes / (1024 * 1024), 1)} MB`;
 };
 
 const extensionOf = (name: string) => {
@@ -115,20 +124,33 @@ const extensionOf = (name: string) => {
   return dot > 0 ? name.slice(dot + 1).toLowerCase() : '';
 };
 
+/** Why a file cannot be accepted: a text of the form page and its values. */
+export interface FileProblem {
+  key: 'upload.notAllowed' | 'upload.empty' | 'upload.tooLarge';
+  params: Record<string, string | number>;
+}
+
 /**
- * Early check before uploading. Returns a message for the respondent when the
- * file cannot be accepted, otherwise null.
+ * Early check before uploading. Returns what to tell the respondent (in the
+ * language of the form) when the file cannot be accepted, otherwise null.
  */
 export const checkFile = (
   file: { name: string; size: number },
   settings: FileUploadElementSettings,
-): string | null => {
+): FileProblem | null => {
   const type = FILE_UPLOAD_TYPES[extensionOf(file.name)];
   if (!type || !settings.kinds.includes(type.kind))
-    return `"${file.name}" is not an allowed type of file (${describeKinds(settings.kinds)})`;
-  if (file.size === 0) return `"${file.name}" is empty`;
+    return {
+      key: 'upload.notAllowed',
+      params: { name: file.name, types: describeKinds(settings.kinds) },
+    };
+  if (file.size === 0)
+    return { key: 'upload.empty', params: { name: file.name } };
   if (file.size > settings.maxSizeMb * 1024 * 1024)
-    return `"${file.name}" is larger than ${settings.maxSizeMb} MB`;
+    return {
+      key: 'upload.tooLarge',
+      params: { name: file.name, size: settings.maxSizeMb },
+    };
   return null;
 };
 

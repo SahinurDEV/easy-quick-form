@@ -35,6 +35,7 @@ import { Combobox } from '../ui/Combobox';
 import type { ControllerRenderProps, FieldValues } from 'react-hook-form';
 import { PAGE_BREAK_ELEMENT_TYPE } from '../../utils/steps';
 import { labelText } from '../../utils/conditionalLogic';
+import { useFormT, useT } from '../../i18n';
 
 const animateLayoutChanges: AnimateLayoutChanges = args => {
   const { isSorting, wasDragging } = args;
@@ -59,6 +60,10 @@ export default function FormElementCard({
   );
   const toggleRequired = useFormPlaygroundStore(state => state.toggleRequired);
   const updateLabel = useFormPlaygroundStore(state => state.updateLabel);
+  // The form page only has the texts of a form: everything it can show
+  // (`isView`) comes from `f`, the builder's own controls from `t`.
+  const { t: f } = useFormT();
+  const { t } = useT();
 
   const {
     attributes,
@@ -86,7 +91,9 @@ export default function FormElementCard({
       >
         <span className="h-px flex-grow bg-border" />
         <span className="break-words">
-          Next step{labelText(label) ? `: ${labelText(label)}` : ''}
+          {labelText(label)
+            ? f('form.nextStepNamed', { title: labelText(label) })
+            : f('form.nextStep')}
         </span>
         <span className="h-px flex-grow bg-border" />
       </div>
@@ -137,11 +144,13 @@ export default function FormElementCard({
             ) : null}
             <BubbleMenuEditor
               placeholder={
-                type === PAGE_BREAK_ELEMENT_TYPE
-                  ? 'Step title (optional)'
-                  : ['heading', 'description'].includes(type)
-                    ? label
-                    : 'Question or Text'
+                isView
+                  ? undefined
+                  : type === PAGE_BREAK_ELEMENT_TYPE
+                    ? t('builder.stepTitlePlaceholder')
+                    : ['heading', 'description'].includes(type)
+                      ? label
+                      : t('builder.questionPlaceholder')
               }
               content={label}
               updateHandler={html => {
@@ -169,12 +178,12 @@ export default function FormElementCard({
                     className="cursor-pointer font-normal"
                     htmlFor={'required-' + id}
                   >
-                    Required
+                    {t('builder.required')}
                   </Label>
                 </div>
               )}
               <Separator orientation="vertical" className="mx-4 h-7" />
-              <Tooltip asChild title="Delete">
+              <Tooltip asChild title={t('common.delete')}>
                 <Button
                   type="button"
                   variant="ghost"
@@ -192,7 +201,7 @@ export default function FormElementCard({
         </div>
         {type === 'single-line' ? (
           <Input
-            placeholder="Single line text"
+            placeholder={f('field.singleLine')}
             required={field ? required : false}
             value={field?.value ?? ''}
             onChange={field?.onChange}
@@ -200,14 +209,14 @@ export default function FormElementCard({
         ) : type === 'number' ? (
           <Input
             type="number"
-            placeholder="Number"
+            placeholder={f('field.number')}
             required={field ? required : false}
             value={field?.value ?? ''}
             onChange={field?.onChange}
           />
         ) : type === 'multi-line' ? (
           <Textarea
-            placeholder="Multi line text..."
+            placeholder={f('field.multiLine')}
             required={field ? required : false}
             value={field?.value ?? ''}
             onChange={field?.onChange}
@@ -267,7 +276,7 @@ export default function FormElementCard({
             required={field ? required : false}
           >
             <SelectTrigger>
-              <SelectValue placeholder="Select an option..." />
+              <SelectValue placeholder={f('field.select')} />
             </SelectTrigger>
             <SelectContent>
               {options?.map(({ label, value }) => (
@@ -293,8 +302,7 @@ export default function FormElementCard({
           />
         ) : type === PAGE_BREAK_ELEMENT_TYPE ? (
           <p className="text-sm text-muted-foreground">
-            Page break: everything below starts a new step. People answer one
-            step at a time, with Back and Next.
+            {t('builder.pageBreakHint')}
           </p>
         ) : type === 'file-upload' && !isView ? (
           <FileUploadSettings formElement={formElement} />
@@ -319,13 +327,15 @@ export default function FormElementCard({
           />
         ) : null}
         {isView && required ? (
-          <div className="pt-1 text-sm text-destructive">* Required</div>
+          <div className="pt-1 text-sm text-destructive">
+            {f('form.required')}
+          </div>
         ) : null}
         {isView ? (
           // The builder's preview is not filled in, so it shows every element.
           !field && formElement.visibility ? (
             <p className="pt-1 text-xs text-muted-foreground">
-              Shown only when its condition is met
+              {f('form.conditional')}
             </p>
           ) : null
         ) : (

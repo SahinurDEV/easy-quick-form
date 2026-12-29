@@ -19,6 +19,7 @@ import { KeyboardSensor, PointerSensor } from '../../lib/dndKitSensors';
 import { ScrollArea } from '../ui/ScrollArea';
 import { useEffect, useRef } from 'react';
 import { useFormPlaygroundStore } from '../../stores/formPlaygroundStore';
+import { useT } from '../../i18n';
 
 interface Props {
   isDropped: boolean;
@@ -48,6 +49,7 @@ export default function FormPlayground({
   );
 
   const cardsEndRef = useRef<HTMLDivElement>(null);
+  const { t } = useT();
 
   // Scroll to the newly dropped element after it has rendered. This used to
   // run during render, which scheduled a new timeout on every re-render.
@@ -82,9 +84,7 @@ export default function FormPlayground({
                 isOver ? 'text-foreground' : 'text-muted-foreground'
               }`}
             >
-              {isOver
-                ? 'Drop the element here ...'
-                : 'Drag a element from the right to this area'}
+              {t(isOver ? 'builder.dropHere' : 'builder.dragHere')}
             </p>
           ) : (
             <ScrollArea

@@ -241,7 +241,7 @@ describe('ResponseSummary', () => {
     );
 
     expect(card('Arrival')).toHaveTextContent(
-      'From January 5th, 2027 to March 10th, 2027',
+      'From January 5, 2027 to March 10, 2027',
     );
   });
 
@@ -272,8 +272,8 @@ describe('ResponseSummary', () => {
     // Shown as text, never as markup.
     expect(section.getByText('Grace <b>Hopper</b>')).toBeInTheDocument();
     expect(section.getByText('Ada')).toBeInTheDocument();
-    expect(section.getByText('a minute ago')).toBeInTheDocument();
-    expect(section.getByText('a day ago')).toBeInTheDocument();
+    expect(section.getByText('1 minute ago')).toBeInTheDocument();
+    expect(section.getByText('yesterday')).toBeInTheDocument();
   });
 
   it('shows how many files a file question received', async () => {

@@ -98,6 +98,11 @@ const openapiSpec = {
           status: { type: 'string', example: 'fail' },
           message: { type: 'string' },
           errors: { type: 'object', additionalProperties: true },
+          code: {
+            type: 'string',
+            description:
+              'A stable name for the errors of the public form endpoints, so a client can show its own (translated) text: FORM_CLOSED, REQUIRED_FIELDS, TURNSTILE_FAILED, TURNSTILE_UNAVAILABLE, FILES_UNAVAILABLE, UPLOAD_TOO_LARGE, UPLOAD_TYPE_NOT_ALLOWED, UPLOAD_EMPTY, UPLOADS_UNAVAILABLE. Absent on other errors.',
+          },
         },
       },
       AuthResponse: {
@@ -318,6 +323,12 @@ const openapiSpec = {
             description:
               'Offer a "Submit another response" link after submitting (default true)',
           },
+          language: {
+            type: 'string',
+            enum: ['auto', 'en', 'bn'],
+            description:
+              "Language of the form page's own texts (buttons, messages; never the questions). 'auto' (default) follows the respondent's browser",
+          },
           responseCount: { type: 'integer' },
           closedReason: {
             type: 'string',
@@ -522,7 +533,7 @@ const openapiSpec = {
         tags: ['Forms'],
         summary: 'Get a form by id',
         description:
-          'Public. Besides the form itself the answer has `closed` (the form takes no responses right now: switched off, past its closing time or full), `closedMessage` (the text to show while closed, otherwise null) and `turnstileRequired` (a submission needs a Turnstile token). The limits themselves are only visible to the owner. `afterSubmit` says what the form page does once a response was sent: `{ message, redirectUrl, allowAnother }`, where `message` is plain text or null for the default, and `redirectUrl` is null or the http(s) address the owner stored.',
+          'Public. Besides the form itself the answer has `closed` (the form takes no responses right now: switched off, past its closing time or full), `closedMessage` (the text to show while closed, otherwise null), `customClosedMessage` (the same, but null when the owner wrote no text of their own), `language` (the language of the texts of the page itself: `auto` for the browser language of the respondent, or `en` / `bn`) and `turnstileRequired` (a submission needs a Turnstile token). The limits themselves are only visible to the owner. `afterSubmit` says what the form page does once a response was sent: `{ message, redirectUrl, allowAnother }`, where `message` is plain text or null for the default, and `redirectUrl` is null or the http(s) address the owner stored.',
         parameters: [
           {
             name: 'id',
@@ -735,6 +746,7 @@ const openapiSpec = {
                     nullable: true,
                   },
                   allowAnotherResponse: { type: 'boolean' },
+                  language: { type: 'string', enum: ['auto', 'en', 'bn'] },
                 },
               },
             },

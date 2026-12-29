@@ -7,15 +7,18 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/DropdownMenu';
+import { useFormT, type FormKey } from '@/i18n';
 
-const THEME_OPTIONS: { value: Theme; label: string; icon: typeof Sun }[] = [
-  { value: 'light', label: 'Light', icon: Sun },
-  { value: 'dark', label: 'Dark', icon: Moon },
-  { value: 'system', label: 'System', icon: Laptop },
+const THEME_OPTIONS: { value: Theme; label: FormKey; icon: typeof Sun }[] = [
+  { value: 'light', label: 'theme.light', icon: Sun },
+  { value: 'dark', label: 'theme.dark', icon: Moon },
+  { value: 'system', label: 'theme.system', icon: Laptop },
 ];
 
 export function ThemeToggle() {
   const { theme, setTheme } = useTheme();
+  // Also on the public form page, which only has the texts of a form.
+  const { t } = useFormT();
 
   return (
     <DropdownMenu>
@@ -24,11 +27,11 @@ export function ThemeToggle() {
           variant="ghost"
           size="sm"
           className="h-9 w-9 px-0"
-          aria-label="Toggle theme"
+          aria-label={t('theme.toggle')}
         >
           <Sun className="h-5 w-5 rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
           <Moon className="absolute h-5 w-5 rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
-          <span className="sr-only">Toggle theme</span>
+          <span className="sr-only">{t('theme.toggle')}</span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
@@ -40,7 +43,7 @@ export function ThemeToggle() {
           >
             <span className="flex items-center gap-2">
               <Icon className="h-4 w-4" />
-              <span>{label}</span>
+              <span>{t(label)}</span>
             </span>
             {theme === value && <Check className="h-4 w-4" />}
           </DropdownMenuItem>

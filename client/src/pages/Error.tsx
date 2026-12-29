@@ -1,8 +1,23 @@
 import { isRouteErrorResponse, useRouteError } from 'react-router-dom';
 import ErrorSvg from '../assets/error.svg';
+import { EnsureFormLanguage, useFormT } from '../i18n';
 
-export default function Error({ fullScreen = true }: { fullScreen?: boolean }) {
+interface Props {
+  fullScreen?: boolean;
+}
+
+// The error page of every route, also where no texts are loaded yet.
+export default function Error(props: Props) {
+  return (
+    <EnsureFormLanguage>
+      <ErrorContent {...props} />
+    </EnsureFormLanguage>
+  );
+}
+
+function ErrorContent({ fullScreen = true }: Props) {
   const error = useRouteError();
+  const { t } = useFormT();
 
   return isRouteErrorResponse(error) && error.status === 404 ? (
     <div className="flex h-screen w-full flex-col items-center justify-center bg-[#1A2238]">
@@ -10,7 +25,7 @@ export default function Error({ fullScreen = true }: { fullScreen?: boolean }) {
         404
       </h1>
       <div className="absolute rotate-12 rounded bg-[#FF6A3D] px-2 text-sm">
-        Page Not Found
+        {t('error.notFound')}
       </div>
       <a
         href="/"
@@ -19,7 +34,7 @@ export default function Error({ fullScreen = true }: { fullScreen?: boolean }) {
         <span className="absolute inset-0 translate-x-0.5 translate-y-0.5 bg-[#FF6A3D] transition-transform group-hover:translate-x-0 group-hover:translate-y-0"></span>
 
         <span className="relative block border border-current bg-[#1A2238] px-8 py-3">
-          Go Home
+          {t('error.goHome')}
         </span>
       </a>
     </div>
@@ -29,10 +44,8 @@ export default function Error({ fullScreen = true }: { fullScreen?: boolean }) {
         fullScreen ? 'h-screen pb-32' : 'mt-10'
       }`}
     >
-      <img src={ErrorSvg} alt="Error" className="h-80" />
-      <span className="font-medium">
-        Oops! Something went wrong. Please refresh or try again later!
-      </span>
+      <img src={ErrorSvg} alt={t('error.image')} className="h-80" />
+      <span className="font-medium">{t('error.generic')}</span>
     </div>
   );
 }

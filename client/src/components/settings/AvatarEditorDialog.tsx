@@ -21,6 +21,7 @@ import { cookieMaxAge } from '../../utils/constants';
 import toast from 'react-hot-toast';
 import { useCookies } from 'react-cookie';
 import { useAuth } from '../../contexts/AuthContext';
+import { useT } from '../../i18n';
 
 interface Props {
   children: React.ReactNode;
@@ -33,6 +34,7 @@ export default function AvatarEditorDialog({ children, closeHandler }: Props) {
   const [zoom, setZoom] = useState(1);
   const [croppedAreaPixels, setCroppedAreaPixels] = useState<Area | null>(null);
   const [open, setOpen] = useState(false);
+  const { t } = useT();
   const [isLoading, setIsLoading] = useState(false);
   const axiosPrivate = useAxiosPrivate();
 
@@ -88,10 +90,8 @@ export default function AvatarEditorDialog({ children, closeHandler }: Props) {
       <DialogTrigger asChild>{children}</DialogTrigger>
       <DialogContent>
         <DialogHeader className="space-y-2">
-          <DialogTitle>Upload profile picture</DialogTitle>
-          <DialogDescription>
-            Choose a picture and crop it to upload your avatar
-          </DialogDescription>
+          <DialogTitle>{t('avatar.title')}</DialogTitle>
+          <DialogDescription>{t('avatar.description')}</DialogDescription>
         </DialogHeader>
         {image ? (
           <div className="relative h-64">
@@ -125,16 +125,16 @@ export default function AvatarEditorDialog({ children, closeHandler }: Props) {
             />
             {isDragReject ? (
               <p className="text-sm font-medium text-muted-foreground">
-                Only *.jpeg and *.png images are accepted
+                {t('avatar.rejected')}
               </p>
             ) : isDragActive ? (
               <p className="text-sm font-medium text-foreground">
-                Drop the image here ...
+                {t('avatar.drop')}
               </p>
             ) : (
               <div className="space-y-1 text-center text-sm text-muted-foreground group-hover:text-foreground">
-                <p className="font-medium">Choose or Drag & drop image</p>
-                <p>(Only *.jpeg and *.png images will be accepted)</p>
+                <p className="font-medium">{t('avatar.choose')}</p>
+                <p>{t('avatar.accepted')}</p>
               </div>
             )}
           </div>
@@ -174,18 +174,18 @@ export default function AvatarEditorDialog({ children, closeHandler }: Props) {
                       setOpen(false);
                       setIsLoading(false);
                       reset();
-                      toast.success('Avatar uploaded successfully');
+                      toast.success(t('avatar.uploaded'));
                     },
-                    onError: () => toast.error('Error uploading avatar'),
+                    onError: () => toast.error(t('avatar.uploadError')),
                   },
                 );
               } catch {
-                toast.error('Something went wrong!');
+                toast.error(t('common.error'));
               }
             }}
           >
             {isLoading ? null : <UploadSvg className="h-[22px] w-[22px]" />}
-            <span>Upload Avatar</span>
+            <span>{t('avatar.upload')}</span>
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -1,7 +1,24 @@
-import { isRedirectUrl } from '@form-builder/validation';
+import {
+  DEFAULT_FORM_LANGUAGE,
+  isFormLanguage,
+  isRedirectUrl,
+  type FormLanguage,
+} from '@form-builder/validation';
 import type { IFormSubmissionSettings } from '../models/formModel';
 
 export const DEFAULT_THANK_YOU_MESSAGE = 'Your response has been recorded.';
+
+/**
+ * The language of the form page's own texts (never of the questions): one
+ * language, or 'auto' for the respondent's browser. Public: the form page
+ * needs it. Anything else that got stored reads as 'auto'.
+ */
+export const formLanguage = (form: {
+  submission?: IFormSubmissionSettings | null;
+}): FormLanguage => {
+  const language = form.submission?.language;
+  return isFormLanguage(language) ? language : DEFAULT_FORM_LANGUAGE;
+};
 
 /**
  * What the form page does after a response was submitted. Public: every
