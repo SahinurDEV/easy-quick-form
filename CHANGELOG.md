@@ -8,6 +8,19 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **File upload** form element: respondents can attach images, PDFs or documents (CVs,
+  photos, receipts). The builder sets the allowed kinds, the largest file and how many
+  files (1-5) a response may carry. Uploads are accepted from a fixed allow-list only
+  (extension, declared type and file content must agree), stored on the server's disk
+  under random names outside the public folder, and can only be downloaded by the form
+  owner from the responses dialog; the CSV export lists the file names. Deleting a form
+  or an account deletes its files, and files that were never submitted are removed
+  after a day. New endpoints: `GET /forms/upload-config`,
+  `POST /forms/{id}/uploads/{elementId}` (public, 30 per 10 minutes per IP) and
+  `GET /forms/{id}/responses/{responseId}/files/{fileId}` (owner only). New optional
+  server settings `UPLOAD_DIR`, `UPLOAD_MAX_FILE_MB`, `UPLOAD_TOTAL_LIMIT_MB` and
+  `UPLOAD_ORPHAN_HOURS`; Docker keeps the files in a new `uploads` volume. See
+  "File uploads" in the README.
 - Form templates: a "Start from template" picker on the Create Form page fills the
   builder with a contact form, feedback survey, event registration or simple quiz. It
   asks before replacing a form you have already started (#104).
@@ -24,6 +37,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Server: `PATCH /forms/{id}` rejects `elements` that are not a list, and saving a form
+  validates the settings of its file upload elements.
+- Stored response entries now also carry the `elementId` the client sends.
 - Client: Tiptap 2 → 3 (`@tiptap/*` 3.35) for the rich-text element and the label editor.
   The bubble and floating menus now use Floating UI instead of Tippy.js, Placeholder
   comes from `@tiptap/extensions` and Underline from the StarterKit. Tiptap majors are no

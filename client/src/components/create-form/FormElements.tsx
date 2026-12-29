@@ -7,7 +7,7 @@ import {
   HeadingIcon,
   // ImageIcon,
   ListTodoIcon,
-  // PaperclipIcon,
+  PaperclipIcon,
   PencilLineIcon,
   TextIcon,
   ToggleRightIcon,
@@ -104,6 +104,15 @@ const elementGroups = [
       {
         text: 'Time',
         Icon: ClockIcon,
+      },
+    ],
+  },
+  {
+    title: 'File Elements',
+    elements: [
+      {
+        text: 'File Upload',
+        Icon: PaperclipIcon,
       },
     ],
   },

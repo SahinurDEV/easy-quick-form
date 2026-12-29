@@ -51,6 +51,27 @@ const envSchema = z.object({
   SMTP_USER: optionalString,
   SMTP_PASS: optionalString,
   SMTP_FROM: optionalString,
+
+  // Files attached to form responses ("File upload" element). They are always
+  // kept on local disk, outside the public folder. Default: <server>/uploads.
+  UPLOAD_DIR: optionalString,
+  // Hard limit for one uploaded file. A form element can ask for less, never more.
+  UPLOAD_MAX_FILE_MB: z.preprocess(
+    emptyToUndefined,
+    z.coerce.number().int().min(1).max(25).default(5),
+  ),
+  // Total disk space all uploads together may use. New uploads are refused
+  // beyond it, so anonymous uploads can never fill the disk.
+  UPLOAD_TOTAL_LIMIT_MB: z.preprocess(
+    emptyToUndefined,
+    z.coerce.number().int().min(1).default(1024),
+  ),
+  // Files that were uploaded but never submitted with a response are deleted
+  // after this many hours.
+  UPLOAD_ORPHAN_HOURS: z.preprocess(
+    emptyToUndefined,
+    z.coerce.number().min(1).max(720).default(24),
+  ),
 });
 
 const parsed = envSchema.safeParse(process.env);

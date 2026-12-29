@@ -36,6 +36,15 @@ export const loginLimiter = createLimiter(
   'Too many login attempts from this IP, please try again in a minute!',
 );
 
+// Uploading a file to a public form needs no account, so it is limited per IP:
+// 30 files per 10 minutes is plenty for filling in forms by hand (a form takes
+// at most 5 files per question) and far too slow to fill the disk.
+export const uploadLimiter = createLimiter(
+  10 * 60 * 1000,
+  30,
+  'Too many uploads from this IP, please try again in a few minutes!',
+);
+
 // Saving a webhook URL resolves its host and "Send test" makes the server call
 // it, so keep both to a human pace: 20 per minute per IP.
 export const webhookActionLimiter = createLimiter(

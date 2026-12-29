@@ -6,6 +6,8 @@ import AppError from '../utils/appError';
 import User from '../models/userModel';
 import sharp from 'sharp';
 import { saveAvatar } from '../utils/storage';
+import Form from '../models/formModel';
+import { deleteUploadsForForms } from '../utils/uploadStorage';
 
 /* const multerStorage = multer.diskStorage({
   destination: (_req, _file, cb) => {
@@ -107,6 +109,11 @@ export const deleteAccount = catchAsyncError(
       isDeleted: true,
       deletedAt: new Date(),
     });
+
+    // The account can no longer download them, so the files respondents
+    // attached to this user's forms go as well.
+    const formIds = await Form.find({ user: req.userId }).distinct('_id');
+    await deleteUploadsForForms(formIds);
 
     res.sendStatus(204);
   },

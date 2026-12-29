@@ -86,6 +86,7 @@ for the full setup without Docker.
 - 📊 Form submission and response viewing.
 - 🔔 **Response notifications** per form: an email to the owner and/or a signed webhook (see [Response notifications](#response-notifications)).
 - 🧰 Rich form elements — WYSIWYG editor, calendar, date-range picker, and more.
+- 📎 **File upload** element: respondents attach images, PDFs or documents; only the form owner can download them (see [File uploads](#file-uploads)).
 - 🪵 Centralized error logging and consistent error handling / user feedback.
 
 > **Note:** profile pictures are uploaded to ImgBB when `IMGBB_API_KEY` is set, otherwise
@@ -173,6 +174,30 @@ docker compose up --build
 
 The client is served on `http://localhost:8080`, the API on `http://localhost:8000`.
 Override secrets (JWT, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`) via a root `.env` file or your shell.
+
+### File uploads
+
+The **File Upload** element lets respondents attach files (CVs, photos, receipts). In the
+builder you choose which kinds are allowed (images, PDF, documents), the largest file
+size and how many files (1-5) one response may carry.
+
+- **Allowed types** are a fixed list: JPG, PNG, GIF, WebP, PDF, DOCX, XLSX, PPTX and
+  ODT. The server checks the extension, the declared type and the actual content of
+  every file; anything else (SVG, HTML, scripts, executables, archives, macro-enabled
+  documents, …) is refused. Files are not scanned for viruses, so treat downloads from
+  strangers with the usual care.
+- **Storage.** Files are stored on the server's disk under a random name, outside the
+  public folder: `server/uploads` by default, or `UPLOAD_DIR`. With Docker they live in
+  the `uploads` volume, so they survive rebuilds. They are never uploaded to ImgBB or
+  Cloudinary.
+- **Access.** There is no public link to a file. The form owner downloads it from the
+  responses dialog (the API checks the owner's sign-in), and it is always sent as a
+  download, never shown in the browser.
+- **Limits.** `UPLOAD_MAX_FILE_MB` (default 5, at most 25) caps a single file whatever
+  the form says, `UPLOAD_TOTAL_LIMIT_MB` (default 1024) caps the space all uploads
+  together may use, and one address can upload 30 files per 10 minutes.
+- **Clean-up.** Deleting a form or an account deletes its files. Files that were
+  uploaded but never submitted are removed after `UPLOAD_ORPHAN_HOURS` (default 24).
 
 ### Response notifications
 

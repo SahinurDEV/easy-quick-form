@@ -24,6 +24,11 @@ import useTitle from '../hooks/useTitle';
 import FormElementCard from '../components/create-form/FormElementCard';
 import { Form, FormControl, FormField, FormItem } from '../components/ui/Form';
 import { ThemeToggle } from '../components/header/ThemeToggle';
+import {
+  FILE_UPLOAD_ELEMENT_TYPE,
+  isUploading,
+  uploadedFileIds,
+} from '../utils/fileUpload';
 
 interface Props {
   onClear: () => void;
@@ -71,12 +76,19 @@ export default function GeneratedForm() {
   const mutation = useMutation({
     mutationFn: (
       response: {
+        elementId: string;
         elementType: string;
         question: string;
         answer: unknown;
       }[],
     ) => axios.post('/forms/' + id + '/responses', { response }),
-    onSuccess: () => toast.success('Form submitted successfully'),
+    onSuccess: () => {
+      toast.success('Form submitted successfully');
+      // An uploaded file belongs to one response, so it can't be sent again.
+      data?.elements.forEach(({ id, type }) => {
+        if (type === FILE_UPLOAD_ELEMENT_TYPE) form.setValue(id, []);
+      });
+    },
     onError: () => toast.error('Error submitting form'),
   });
 
@@ -89,7 +101,8 @@ export default function GeneratedForm() {
     const defaultValues: { [x: string]: unknown } = {};
     data.elements.forEach(({ id, type }) => {
       if (['switch', 'checkbox'].includes(type)) defaultValues[id] = false;
-      else if (type === 'checklist') defaultValues[id] = [];
+      else if (type === 'checklist' || type === FILE_UPLOAD_ELEMENT_TYPE)
+        defaultValues[id] = [];
       else defaultValues[id] = null;
     });
     form.reset(defaultValues);
@@ -99,9 +112,16 @@ export default function GeneratedForm() {
     if (!data) return;
 
     for (const { id, required, type } of data.elements) {
+      if (type === FILE_UPLOAD_ELEMENT_TYPE && isUploading(values[id])) {
+        toast.error('Please wait until your files are uploaded');
+        return;
+      }
       if (
         required &&
-        (!values[id] || (type === 'checklist' && values[id].length === 0))
+        (!values[id] ||
+          (type === 'checklist' && values[id].length === 0) ||
+          (type === FILE_UPLOAD_ELEMENT_TYPE &&
+            uploadedFileIds(values[id]).length === 0))
       ) {
         toast.error('Please fill all required fields');
         return;
@@ -111,12 +131,16 @@ export default function GeneratedForm() {
     const response = data.elements
       .filter(({ type }) => !['heading', 'description'].includes(type))
       .map(({ id, label, options, type }) => ({
+        elementId: id,
         elementType: type,
         question: label,
         answer:
-          options && type !== 'checklist'
-            ? (options.find(({ value }) => value === values[id])?.label ?? null)
-            : (values[id] ?? null),
+          type === FILE_UPLOAD_ELEMENT_TYPE
+            ? uploadedFileIds(values[id])
+            : options && type !== 'checklist'
+              ? (options.find(({ value }) => value === values[id])?.label ??
+                null)
+              : (values[id] ?? null),
       }));
 
     mutation.mutate(response);

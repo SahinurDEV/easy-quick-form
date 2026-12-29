@@ -18,6 +18,8 @@ import { Checkbox } from '../ui/Checkbox';
 import { DatePicker } from '../shared/DatePicker';
 import { DateRangePicker } from '../shared/DateRangePicker';
 import Options from './Options';
+import FileUploadSettings from './FileUploadSettings';
+import FileUploadField from '../shared/FileUploadField';
 import { useFormPlaygroundStore } from '../../stores/formPlaygroundStore';
 import type { FormElementsType } from '@form-builder/validation/types';
 import {
@@ -260,6 +262,10 @@ export default function FormElementCard({
             value={field?.value ?? ''}
             onChange={field?.onChange}
           />
+        ) : type === 'file-upload' && !isView ? (
+          <FileUploadSettings formElement={formElement} />
+        ) : type === 'file-upload' ? (
+          <FileUploadField formElement={formElement} field={field} />
         ) : type === 'attachments' ? (
           <Input
             type="file"
