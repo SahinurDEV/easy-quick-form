@@ -20,9 +20,9 @@ import openapiSpec from './docs/openapi';
 
 const app: Application = express();
 
-// Behind Vercel's (or any single) reverse proxy, trust the first hop so
+// Behind a single reverse proxy (e.g. nginx in deploy/), set TRUST_PROXY=1 so
 // req.ip / rate limiting use the real client IP instead of the proxy's.
-if (process.env.VERCEL || process.env.TRUST_PROXY) app.set('trust proxy', 1);
+if (process.env.TRUST_PROXY) app.set('trust proxy', 1);
 
 // Interactive API docs — mounted before helmet so its CSP doesn't block the
 // Swagger UI assets.
