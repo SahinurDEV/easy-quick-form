@@ -13,10 +13,29 @@ import {
   getAllResponses,
 } from '../controllers/formResponseController';
 
+import {
+  getNotifications,
+  regenerateWebhookSecret,
+  testWebhook,
+  updateNotifications,
+} from '../controllers/formNotificationController';
+import {
+  downloadResponseFile,
+  getUploadConfig,
+  receiveUpload,
+  resolveUploadTarget,
+  storeUpload,
+} from '../controllers/formUploadController';
+import {
+  uploadLimiter,
+  webhookActionLimiter,
+} from '../middleware/rateLimiters';
+
 const router = Router();
 
 router.route('/').get(verifyJWT, getAllForms).post(verifyJWT, createForm);
 router.patch('/bulk-delete', verifyJWT, deleteForms);
+router.get('/upload-config', getUploadConfig);
 router
   .route('/:id')
   .get(getForm)
@@ -26,5 +45,38 @@ router
   .route('/:id/responses')
   .get(verifyJWT, getAllResponses)
   .post(createResponse);
+
+// Public, like submitting the form itself: rate limited, and the target is
+// checked before the body is read.
+router.post(
+  '/:id/uploads/:elementId',
+  uploadLimiter,
+  resolveUploadTarget,
+  receiveUpload,
+  storeUpload,
+);
+// Owner only. Uploaded files are never reachable through a static URL.
+router.get(
+  '/:id/responses/:responseId/files/:fileId',
+  verifyJWT,
+  downloadResponseFile,
+);
+
+router
+  .route('/:id/notifications')
+  .get(verifyJWT, getNotifications)
+  .patch(verifyJWT, webhookActionLimiter, updateNotifications);
+router.post(
+  '/:id/notifications/webhook-secret',
+  verifyJWT,
+  webhookActionLimiter,
+  regenerateWebhookSecret,
+);
+router.post(
+  '/:id/notifications/webhook-test',
+  verifyJWT,
+  webhookActionLimiter,
+  testWebhook,
+);
 
 export default router;

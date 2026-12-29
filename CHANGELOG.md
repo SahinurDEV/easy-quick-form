@@ -8,9 +8,27 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **File upload** form element: respondents can attach images, PDFs or documents (CVs,
+  photos, receipts). The builder sets the allowed kinds, the largest file and how many
+  files (1-5) a response may carry. Uploads are accepted from a fixed allow-list only
+  (extension, declared type and file content must agree), stored on the server's disk
+  under random names outside the public folder, and can only be downloaded by the form
+  owner from the responses dialog; the CSV export lists the file names. Deleting a form
+  or an account deletes its files, and files that were never submitted are removed
+  after a day. New endpoints: `GET /forms/upload-config`,
+  `POST /forms/{id}/uploads/{elementId}` (public, 30 per 10 minutes per IP) and
+  `GET /forms/{id}/responses/{responseId}/files/{fileId}` (owner only). New optional
+  server settings `UPLOAD_DIR`, `UPLOAD_MAX_FILE_MB`, `UPLOAD_TOTAL_LIMIT_MB` and
+  `UPLOAD_ORPHAN_HOURS`; Docker keeps the files in a new `uploads` volume. See
+  "File uploads" in the README.
 - Form templates: a "Start from template" picker on the Create Form page fills the
   builder with a contact form, feedback survey, event registration or simple quiz. It
   asks before replacing a form you have already started (#104).
+- Response notifications per form (My Forms → row menu → Notifications): an email to
+  the form owner for each new response (needs the new optional `SMTP_*` server
+  variables; off by default) and a webhook that receives the response as JSON, signed
+  with HMAC-SHA256 in `X-EQF-Signature`. Webhook URLs must resolve to a public
+  address. New endpoints under `/forms/{id}/notifications`.
 - Self-hosted continuous deployment in `deploy/`: production Compose overrides, nginx
   site, and a systemd timer that deploys each commit on `main` after CI passes, with a
   health check and automatic rollback. The live demo moved to https://eqf.sahinur.dev.
@@ -19,10 +37,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Server: `PATCH /forms/{id}` rejects `elements` that are not a list, and saving a form
+  validates the settings of its file upload elements.
+- Stored response entries now also carry the `elementId` the client sends.
 - Client: Tiptap 2 → 3 (`@tiptap/*` 3.35) for the rich-text element and the label editor.
   The bubble and floating menus now use Floating UI instead of Tippy.js, Placeholder
   comes from `@tiptap/extensions` and Underline from the StarterKit. Tiptap majors are no
   longer on hold in Dependabot (#105).
+- Server: `PATCH /forms/{id}` now only accepts `name`, `elements` and `isActive`;
+  other fields in the body are ignored.
 
 ### Removed
 
@@ -38,6 +61,11 @@ All notable changes to this project are documented here. The format follows
   the deprecated `new: true`, so the Mongoose deprecation warning is gone (#103).
 - Client: the combobox search matches option labels, so typing an option's text finds it
   (it used to search the hidden option ids).
+- Client: element labels, rich-text answers and the responses dialog are readable in the
+  dark theme (the editors now use `dark:prose-invert`). The label editor's bubble menu uses
+  theme colours, so an active Bold/Italic/… toggle no longer shows as a blank white square,
+  and the rich-text block type select no longer logs a "changing from controlled to
+  uncontrolled" warning inside a code block.
 
 ## [1.0.0] - 2026-11-18
 

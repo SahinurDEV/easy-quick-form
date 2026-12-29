@@ -248,3 +248,54 @@ describe('escapeCsvField', () => {
     expect(escapeCsvField('+3.14')).toBe('+3.14');
   });
 });
+
+describe('responsesToCsv with attached files', () => {
+  it('lists the file names of a file upload answer', () => {
+    const file = (name: string, id: string) => ({
+      id,
+      name,
+      size: 1234,
+      type: 'application/pdf',
+    });
+    const responses: FormResponse[] = [
+      {
+        createdAt: submittedAt,
+        response: [
+          {
+            elementType: 'file-upload',
+            question: '<p>Your CV</p>',
+            answer: [file('cv.pdf', 'a'.repeat(32)), file('photo, 1.png', 'b')],
+          },
+        ],
+      },
+      {
+        createdAt: submittedAt,
+        response: [
+          {
+            elementType: 'file-upload',
+            question: '<p>Your CV</p>',
+            answer: [],
+          },
+        ],
+      },
+      {
+        createdAt: submittedAt,
+        response: [
+          {
+            elementType: 'file-upload',
+            question: '<p>Your CV</p>',
+            // A name that a spreadsheet would run as a formula.
+            answer: [file('=HYPERLINK("http://evil.example").pdf', 'c')],
+          },
+        ],
+      },
+    ];
+
+    expect(responsesToCsv(responses)).toBe(
+      'Your CV,Submitted At\r\n' +
+        `"cv.pdf; photo, 1.png",${submittedAt}\r\n` +
+        `,${submittedAt}\r\n` +
+        `"'=HYPERLINK(""http://evil.example"").pdf",${submittedAt}`,
+    );
+  });
+});

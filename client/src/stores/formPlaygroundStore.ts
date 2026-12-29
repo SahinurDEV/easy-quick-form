@@ -3,7 +3,15 @@ import { immer } from 'zustand/middleware/immer';
 import { produce } from 'immer';
 import { v4 as uuid } from 'uuid';
 import { arrayMove } from '@dnd-kit/sortable';
-import type { FormElementsType } from '@form-builder/validation/types';
+import type {
+  FileUploadElementSettings,
+  FormElementsType,
+} from '@form-builder/validation/types';
+import {
+  FILE_UPLOAD_DEFAULT_SETTINGS,
+  FILE_UPLOAD_ELEMENT_TYPE,
+  getFileUploadSettings,
+} from '../utils/fileUpload';
 
 interface FormPlaygroundStoreType {
   formElements: FormElementsType[];
@@ -15,6 +23,10 @@ interface FormPlaygroundStoreType {
   addOption: (id: string) => void;
   updateOption: (id: string, optionId: string, label: string) => void;
   deleteOption: (id: string, optionId: string) => void;
+  updateFileUpload: (
+    id: string,
+    settings: Partial<FileUploadElementSettings>,
+  ) => void;
   removeFormElement: (id: string) => void;
   removeAllFormElements: () => void;
 }
@@ -47,6 +59,10 @@ export const useFormPlaygroundStore = createWithEqualityFn(
                   { label: 'Option 2', value: uuid() },
                 ]
               : undefined,
+            fileUpload:
+              type === FILE_UPLOAD_ELEMENT_TYPE
+                ? { ...FILE_UPLOAD_DEFAULT_SETTINGS }
+                : undefined,
           });
         }),
       ),
@@ -116,6 +132,17 @@ export const useFormPlaygroundStore = createWithEqualityFn(
             formEl.options = formEl.options.filter(
               option => option.value !== optionId,
             );
+        }),
+      ),
+    updateFileUpload: (id, settings) =>
+      set(
+        produce((draft: FormPlaygroundStoreType) => {
+          const formEl = draft.formElements.find(el => el.id === id);
+          if (formEl?.type === FILE_UPLOAD_ELEMENT_TYPE)
+            formEl.fileUpload = {
+              ...getFileUploadSettings(formEl),
+              ...settings,
+            };
         }),
       ),
     removeFormElement: id =>

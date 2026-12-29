@@ -11,7 +11,19 @@ import useAxiosPrivate from '../../hooks/useAxiosPrivate';
 import Error from '../../pages/Error';
 import LoadingSvg from '@/assets/loading.svg';
 import Input from '../ui/Input';
-import { ChevronLeftIcon, ChevronRightIcon, DownloadIcon } from 'lucide-react';
+import {
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  DownloadIcon,
+  FileIcon,
+} from 'lucide-react';
+import toast from 'react-hot-toast';
+import type { UploadedFileAnswer } from '@form-builder/validation/types';
+import {
+  formatFileSize,
+  isUploadedFile,
+  saveBlob,
+} from '../../utils/fileUpload';
 import { Button } from '../ui/Button';
 import { ScrollArea } from '../ui/ScrollArea';
 import { useState } from 'react';
@@ -58,6 +70,23 @@ export default function ResponsesDialog({
   });
 
   const [responseNum, setResponseNum] = useState(1);
+
+  // Files have no public link: they are fetched with the owner's sign-in and
+  // saved, never opened in the browser.
+  const handleDownloadFile = async (
+    responseId: string,
+    file: UploadedFileAnswer,
+  ) => {
+    try {
+      const res = await axiosPrivate.get(
+        `/forms/${formId}/responses/${responseId}/files/${file.id}`,
+        { responseType: 'blob' },
+      );
+      saveBlob(res.data, file.name);
+    } catch {
+      toast.error(`Could not download "${file.name}"`);
+    }
+  };
 
   const handleDownloadCsv = () => {
     downloadCsv(responsesToCsv(data ?? []), `form-${formId}-responses.csv`);
@@ -178,6 +207,46 @@ export default function ResponsesDialog({
                               </p>
                             ) : (
                               format(new Date(answer.from), 'LLL dd, y')
+                            )
+                          ) : elementType === 'file-upload' ? (
+                            !Array.isArray(answer) ||
+                            answer.filter(isUploadedFile).length === 0 ? (
+                              '-'
+                            ) : (
+                              <ul className="space-y-1 py-1">
+                                {answer
+                                  .filter(isUploadedFile)
+                                  .map((file: UploadedFileAnswer) => (
+                                    <li
+                                      key={file.id}
+                                      className="flex items-center gap-2"
+                                    >
+                                      <FileIcon className="h-4 w-4 shrink-0 text-muted-foreground" />
+                                      <span className="min-w-0 flex-grow truncate">
+                                        {file.name}
+                                      </span>
+                                      <span className="shrink-0 text-xs text-muted-foreground">
+                                        {formatFileSize(file.size)}
+                                      </span>
+                                      <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="sm"
+                                        className="h-7 shrink-0 gap-1.5 px-2"
+                                        aria-label={`Download ${file.name}`}
+                                        onClick={() =>
+                                          handleDownloadFile(
+                                            data[responseNum - 1]._id,
+                                            file,
+                                          )
+                                        }
+                                      >
+                                        <DownloadIcon className="h-4 w-4" />
+                                        Download
+                                      </Button>
+                                    </li>
+                                  ))}
+                              </ul>
                             )
                           ) : elementType === 'rich-text' ? (
                             <BubbleMenuEditor content={answer} readOnly />

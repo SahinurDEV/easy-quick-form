@@ -1,3 +1,4 @@
 .env
 logs
 public/img/users/*
+uploads

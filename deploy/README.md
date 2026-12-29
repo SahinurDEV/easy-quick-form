@@ -39,6 +39,12 @@ REFRESH_TOKEN_SECRET=$(openssl rand -hex 64)
 VITE_SECRET_KEY=$(openssl rand -hex 32)
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
+# Optional: SMTP for "new response" emails (leave empty to keep them off)
+SMTP_HOST=
+SMTP_PORT=587
+SMTP_USER=
+SMTP_PASS=
+SMTP_FROM=
 ENV
 
 # 3. First start
@@ -62,6 +68,21 @@ Sign-in is Google-only: create an OAuth client in Google Cloud Console, add your
 domain as an **Authorized JavaScript origin**, put the ID and secret in `.env`, and
 run `FORCE=1 /usr/local/sbin/easy-quick-form-deploy` to rebuild the client with it.
 
+Emails for new responses are optional. To offer them, fill in the `SMTP_*` values
+(`SMTP_HOST` and `SMTP_FROM` are the two that switch the feature on; see
+`server/.env.example` for all of them) and run the same `FORCE=1` command. Webhooks
+need no configuration, but the server container must be able to make outgoing HTTP(S)
+requests and DNS lookups.
+
+File uploads work out of the box. Files that respondents attach are written to the
+`easy-quick-form_uploads` Docker volume (mounted at `/data/uploads` in the server
+container), so they survive rebuilds and redeploys. They are never served by nginx or
+as static files: the form owner downloads them through the API after signing in. The
+defaults are 5 MB per file and 1 GB in total; to change them add `UPLOAD_MAX_FILE_MB`
+(1-25) and `UPLOAD_TOTAL_LIMIT_MB` to `.env` and run the `FORCE=1` command. The nginx
+example allows request bodies up to 20 MB (`client_max_body_size`); raise it if you
+set a larger file limit.
+
 If you deploy a fork, also set `GITHUB_REPO=<owner>/<repo>` for the service (for
 example with `systemctl edit easy-quick-form-deploy.service`).
 
@@ -79,4 +100,6 @@ only takes effect after you run the `install` line again. That keeps code merged
 `main` from changing what runs as root on the host without a maintainer looking.
 
 A commit whose CI failed, or that did not come up healthy, is skipped until a newer
-commit lands. MongoDB data lives in the `easy-quick-form_mongo-data` Docker volume.
+commit lands. MongoDB data lives in the `easy-quick-form_mongo-data` Docker volume and uploaded
+files in `easy-quick-form_uploads`; back up both. `docker compose down -v` deletes
+them.

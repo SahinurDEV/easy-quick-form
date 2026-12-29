@@ -18,14 +18,20 @@ import {
 import { Button } from '../ui/Button';
 import { Toggle } from '../ui/Toggle';
 
-const Menu = ({ editor }: { editor: Editor }) => (
-  <div className="flex gap-0.5 rounded-md bg-muted-foreground p-0.5">
+// Theme tokens only, so the icons stay readable in the light and the dark theme.
+const buttonClass =
+  'px-2 text-muted-foreground hover:bg-muted hover:text-foreground';
+const toggleClass =
+  'text-muted-foreground hover:bg-muted hover:text-foreground data-[state=on]:bg-primary data-[state=on]:text-primary-foreground';
+
+export const Menu = ({ editor }: { editor: Editor }) => (
+  <div className="flex gap-0.5 rounded-md border bg-card p-0.5 shadow-md">
     <Button
       variant="ghost"
       size="sm"
       onClick={() => editor.chain().focus().undo().run()}
       disabled={!editor.can().chain().focus().undo().run()}
-      className="px-2 text-white hover:bg-white"
+      className={buttonClass}
     >
       <Undo2Icon className="h-4 w-4" />
     </Button>
@@ -34,7 +40,7 @@ const Menu = ({ editor }: { editor: Editor }) => (
       size="sm"
       onClick={() => editor.chain().focus().redo().run()}
       disabled={!editor.can().chain().focus().redo().run()}
-      className="px-2 text-white hover:bg-white"
+      className={buttonClass}
     >
       <Redo2Icon className="h-4 w-4" />
     </Button>
@@ -43,7 +49,7 @@ const Menu = ({ editor }: { editor: Editor }) => (
       pressed={editor.isActive('bold')}
       onPressedChange={() => editor.chain().focus().toggleBold().run()}
       disabled={!editor.can().chain().focus().toggleBold().run()}
-      className="text-white hover:bg-white data-[state=on]:bg-white"
+      className={toggleClass}
     >
       <BoldIcon className="h-4 w-4" />
     </Toggle>
@@ -52,7 +58,7 @@ const Menu = ({ editor }: { editor: Editor }) => (
       pressed={editor.isActive('italic')}
       onPressedChange={() => editor.chain().focus().toggleItalic().run()}
       disabled={!editor.can().chain().focus().toggleItalic().run()}
-      className="text-white hover:bg-white data-[state=on]:bg-white"
+      className={toggleClass}
     >
       <ItalicIcon className="h-4 w-4" />
     </Toggle>
@@ -61,7 +67,7 @@ const Menu = ({ editor }: { editor: Editor }) => (
       pressed={editor.isActive('underline')}
       onPressedChange={() => editor.chain().focus().toggleUnderline().run()}
       disabled={!editor.can().chain().focus().toggleUnderline().run()}
-      className="text-white hover:bg-white data-[state=on]:bg-white"
+      className={toggleClass}
     >
       <UnderlineIcon className="h-4 w-4" />
     </Toggle>
@@ -70,7 +76,7 @@ const Menu = ({ editor }: { editor: Editor }) => (
       pressed={editor.isActive('strike')}
       onPressedChange={() => editor.chain().focus().toggleStrike().run()}
       disabled={!editor.can().chain().focus().toggleStrike().run()}
-      className="text-white hover:bg-white data-[state=on]:bg-white"
+      className={toggleClass}
     >
       <StrikethroughIcon className="h-4 w-4" />
     </Toggle>
@@ -79,7 +85,7 @@ const Menu = ({ editor }: { editor: Editor }) => (
       pressed={editor.isActive('code')}
       onPressedChange={() => editor.chain().focus().toggleCode().run()}
       disabled={!editor.can().chain().focus().toggleCode().run()}
-      className="text-white hover:bg-white data-[state=on]:bg-white"
+      className={toggleClass}
     >
       <Code2Icon className="h-4 w-4" />
     </Toggle>
@@ -87,7 +93,7 @@ const Menu = ({ editor }: { editor: Editor }) => (
       variant="ghost"
       size="sm"
       onClick={() => editor.chain().focus().clearNodes().unsetAllMarks().run()}
-      className="px-2 text-white hover:bg-white"
+      className={buttonClass}
     >
       <RemoveFormattingIcon className="h-4 w-4" />
     </Button>
@@ -140,7 +146,8 @@ export default function BubbleMenuEditor({
     ],
     editorProps: {
       attributes: {
-        class: 'outline-none min-h-7 prose prose-slate max-w-none',
+        class:
+          'outline-none min-h-7 prose prose-slate max-w-none dark:prose-invert',
       },
     },
     editable: !readOnly,

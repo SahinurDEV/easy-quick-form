@@ -102,3 +102,117 @@ export const createFormSchema = z.object({
     })
     .min(1, 'Please provide at least one form element'),
 });
+
+const isHttpUrl = (value: string) => {
+  try {
+    const { protocol } = new URL(value);
+    return protocol === 'http:' || protocol === 'https:';
+  } catch {
+    return false;
+  }
+};
+
+// Per-form owner notifications. An empty (or null) webhookUrl removes the
+// webhook. The server additionally checks that the URL points to a public
+// address before saving it.
+export const formNotificationsSchema = z.object({
+  emailOnResponse: z.boolean().optional(),
+  webhookUrl: z
+    .string()
+    .trim()
+    .max(2048, 'The URL is too long')
+    .refine(
+      value => value === '' || isHttpUrl(value),
+      'Enter a valid URL starting with http:// or https://',
+    )
+    .nullable()
+    .optional(),
+});
+
+// ---------------------------------------------------------------------------
+// "File upload" form element
+// ---------------------------------------------------------------------------
+
+export const FILE_UPLOAD_ELEMENT_TYPE = 'file-upload';
+
+/**
+ * Every file type a respondent may upload: extension -> kind and the one MIME
+ * type it is accepted and served with. This is a fixed allow-list. Anything
+ * that a browser could run or render as a page (svg, html, js, executables)
+ * is deliberately absent, and so are formats without a recognisable signature
+ * (txt, csv) or that cannot be told apart from installers (legacy doc/xls/ppt).
+ */
+export const FILE_UPLOAD_TYPES = {
+  jpg: { kind: 'images', mime: 'image/jpeg' },
+  jpeg: { kind: 'images', mime: 'image/jpeg' },
+  png: { kind: 'images', mime: 'image/png' },
+  gif: { kind: 'images', mime: 'image/gif' },
+  webp: { kind: 'images', mime: 'image/webp' },
+  pdf: { kind: 'pdf', mime: 'application/pdf' },
+  docx: {
+    kind: 'documents',
+    mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  },
+  xlsx: {
+    kind: 'documents',
+    mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  },
+  pptx: {
+    kind: 'documents',
+    mime: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  },
+  odt: {
+    kind: 'documents',
+    mime: 'application/vnd.oasis.opendocument.text',
+  },
+} as const;
+
+export type FileUploadExtension = keyof typeof FILE_UPLOAD_TYPES;
+
+export const FILE_UPLOAD_KINDS = ['images', 'pdf', 'documents'] as const;
+export type FileUploadKind = (typeof FILE_UPLOAD_KINDS)[number];
+
+export const FILE_UPLOAD_MIN_FILES = 1;
+export const FILE_UPLOAD_MAX_FILES = 5;
+export const FILE_UPLOAD_MIN_SIZE_MB = 1;
+/** Upper bound for the server's own limit (UPLOAD_MAX_FILE_MB). */
+export const FILE_UPLOAD_MAX_SIZE_MB = 25;
+export const FILE_UPLOAD_DEFAULT_SIZE_MB = 5;
+
+export interface FileUploadSettings {
+  kinds: FileUploadKind[];
+  maxSizeMb: number;
+  maxFiles: number;
+}
+
+export const FILE_UPLOAD_DEFAULT_SETTINGS: FileUploadSettings = {
+  kinds: ['images', 'pdf'],
+  maxSizeMb: FILE_UPLOAD_DEFAULT_SIZE_MB,
+  maxFiles: 1,
+};
+
+export const fileUploadSettingsSchema = z.object({
+  kinds: z
+    .array(z.enum(FILE_UPLOAD_KINDS))
+    .min(1, 'Allow at least one kind of file')
+    .max(FILE_UPLOAD_KINDS.length)
+    .refine(kinds => new Set(kinds).size === kinds.length, 'Duplicate kind'),
+  maxSizeMb: z
+    .number()
+    .int()
+    .min(FILE_UPLOAD_MIN_SIZE_MB)
+    .max(FILE_UPLOAD_MAX_SIZE_MB),
+  maxFiles: z
+    .number()
+    .int()
+    .min(FILE_UPLOAD_MIN_FILES)
+    .max(FILE_UPLOAD_MAX_FILES),
+});
+
+/** The extensions (without the dot) allowed for the given kinds. */
+export const fileUploadExtensions = (
+  kinds: readonly FileUploadKind[],
+): FileUploadExtension[] =>
+  (Object.keys(FILE_UPLOAD_TYPES) as FileUploadExtension[]).filter(extension =>
+    kinds.includes(FILE_UPLOAD_TYPES[extension].kind),
+  );

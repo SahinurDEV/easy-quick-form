@@ -3,6 +3,8 @@ import { Schema, Types, model } from 'mongoose';
 interface IFormResponse {
   form: Types.ObjectId;
   response: {
+    /** Id of the form element; file upload answers are checked against it. */
+    elementId?: string;
     elementType: string;
     question: string;
     answer: any;
@@ -18,6 +20,7 @@ const formResponseSchema = new Schema<IFormResponse>(
     },
     response: [
       {
+        elementId: String,
         elementType: String,
         question: String,
         answer: Schema.Types.Mixed,

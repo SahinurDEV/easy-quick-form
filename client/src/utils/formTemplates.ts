@@ -31,6 +31,7 @@ export const FORM_ELEMENT_TYPES = [
   'date',
   'date-range',
   'time',
+  'file-upload',
 ];
 
 export interface TemplateElement {

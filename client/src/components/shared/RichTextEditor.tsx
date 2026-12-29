@@ -81,6 +81,8 @@ interface Props {
 const EditorToolbar = ({ className = '', editor }: Props) => {
   if (!editor) return <div className="h-[45px]" />;
 
+  // '' (not undefined) when the selection is neither, e.g. in a code block: the
+  // select then stays controlled and shows its placeholder.
   const selectValue = editor.isActive('paragraph')
     ? 'paragraph'
     : editor.isActive('heading', { level: 1 })
@@ -89,7 +91,7 @@ const EditorToolbar = ({ className = '', editor }: Props) => {
         ? '2'
         : editor.isActive('heading', { level: 3 })
           ? '3'
-          : undefined;
+          : '';
 
   return (
     <div
@@ -136,7 +138,7 @@ const EditorToolbar = ({ className = '', editor }: Props) => {
         }}
       >
         <SelectTrigger className="w-32">
-          <SelectValue />
+          <SelectValue placeholder="Text style" />
         </SelectTrigger>
         <SelectContent>
           <SelectItem value="paragraph">Paragraph</SelectItem>
@@ -302,7 +304,7 @@ export default function RichTextEditor({ field }: EditorProps) {
     editorProps: {
       attributes: {
         class:
-          'outline-none px-3 py-2 h-48 prose prose-sm prose-slate max-w-none prose-p:my-0',
+          'outline-none px-3 py-2 h-48 prose prose-sm prose-slate max-w-none dark:prose-invert prose-p:my-0',
       },
     },
     onFocus: () => setIsFocused(true),

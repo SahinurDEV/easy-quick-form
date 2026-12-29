@@ -84,7 +84,9 @@ for the full setup without Docker.
 - 🧱 **Drag-and-drop form builder** with many element types.
 - 🔎 Full **CRUD** and search over forms.
 - 📊 Form submission and response viewing.
+- 🔔 **Response notifications** per form: an email to the owner and/or a signed webhook (see [Response notifications](#response-notifications)).
 - 🧰 Rich form elements — WYSIWYG editor, calendar, date-range picker, and more.
+- 📎 **File upload** element: respondents attach images, PDFs or documents; only the form owner can download them (see [File uploads](#file-uploads)).
 - 🪵 Centralized error logging and consistent error handling / user feedback.
 
 > **Note:** profile pictures are uploaded to ImgBB when `IMGBB_API_KEY` is set, otherwise
@@ -172,6 +174,86 @@ docker compose up --build
 
 The client is served on `http://localhost:8080`, the API on `http://localhost:8000`.
 Override secrets (JWT, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`) via a root `.env` file or your shell.
+
+### File uploads
+
+The **File Upload** element lets respondents attach files (CVs, photos, receipts). In the
+builder you choose which kinds are allowed (images, PDF, documents), the largest file
+size and how many files (1-5) one response may carry.
+
+- **Allowed types** are a fixed list: JPG, PNG, GIF, WebP, PDF, DOCX, XLSX, PPTX and
+  ODT. The server checks the extension, the declared type and the actual content of
+  every file; anything else (SVG, HTML, scripts, executables, archives, macro-enabled
+  documents, …) is refused. Files are not scanned for viruses, so treat downloads from
+  strangers with the usual care.
+- **Storage.** Files are stored on the server's disk under a random name, outside the
+  public folder: `server/uploads` by default, or `UPLOAD_DIR`. With Docker they live in
+  the `uploads` volume, so they survive rebuilds. They are never uploaded to ImgBB or
+  Cloudinary.
+- **Access.** There is no public link to a file. The form owner downloads it from the
+  responses dialog (the API checks the owner's sign-in), and it is always sent as a
+  download, never shown in the browser.
+- **Limits.** `UPLOAD_MAX_FILE_MB` (default 5, at most 25) caps a single file whatever
+  the form says, `UPLOAD_TOTAL_LIMIT_MB` (default 1024) caps the space all uploads
+  together may use, and one address can upload 30 files per 10 minutes.
+- **Clean-up.** Deleting a form or an account deletes its files. Files that were
+  uploaded but never submitted are removed after `UPLOAD_ORPHAN_HOURS` (default 24).
+
+### Response notifications
+
+Each form has a **Notifications** entry in its row menu on _My Forms_:
+
+- **Email.** Sends the form owner (their account email) the answers of every new
+  response. It needs SMTP on the server: set `SMTP_HOST` and `SMTP_FROM` (plus
+  `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS` as your provider requires) in
+  `server/.env`, or in the root `.env` for Docker. Without them the switch is shown
+  disabled. The link in the email uses `CLIENT_URL`. At most 30 emails per form per
+  hour are sent.
+- **Webhook.** The server sends a `POST` with a JSON body to your URL for every new
+  response:
+
+  ```json
+  {
+    "event": "response.created",
+    "formId": "665f…",
+    "formName": "Contact us",
+    "responseId": "6660…",
+    "submittedAt": "2026-12-29T10:15:00.000Z",
+    "answers": [
+      { "question": "Your name", "type": "single-line", "answer": "Ada" }
+    ]
+  }
+  ```
+
+  `question` is plain text; `answer` is the stored value (a string, boolean, array or
+  object depending on the element; rich-text answers are HTML, so sanitise them before
+  rendering). The "Send test" button sends the same shape with `"event": "webhook.test"`.
+
+  Every request carries `X-EQF-Signature: sha256=<hex>`, the HMAC-SHA256 of the raw
+  request body with the form's signing secret (shown in the dialog, and replaceable
+  there). Verify it before trusting a request:
+
+  ```js
+  const crypto = require('crypto');
+
+  // rawBody: the exact bytes received, before any JSON parsing
+  function isFromEasyQuickForm(rawBody, signatureHeader, secret) {
+    const expected =
+      'sha256=' +
+      crypto.createHmac('sha256', secret).update(rawBody).digest('hex');
+    const a = Buffer.from(expected);
+    const b = Buffer.from(signatureHeader || '');
+    return a.length === b.length && crypto.timingSafeEqual(a, b);
+  }
+  ```
+
+  Deliveries time out after 5 seconds, are retried once after a network error or a
+  5xx answer, and never follow redirects. The URL must be `http(s)` and resolve to a
+  public address: loopback, private, link-local and similar addresses are refused, both
+  when you save the URL and each time a request is sent.
+
+Notifications are sent after the respondent has their answer, so a slow or failing
+mail server or webhook never affects a submission. Failures are written to the server log.
 
 ### Testing
 
