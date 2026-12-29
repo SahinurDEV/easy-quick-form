@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Editor } from '@tiptap/react';
 import type { ControllerRenderProps, FieldValues } from 'react-hook-form';
 
-import BubbleMenuEditor from './BubbleMenuEditor';
+import BubbleMenuEditor, { Menu } from './BubbleMenuEditor';
 import RichTextEditor from './RichTextEditor';
 
 // Tiptap stores the editor instance on the ProseMirror element.
@@ -77,6 +77,34 @@ describe('BubbleMenuEditor', () => {
       '<p class="my-0">Question</p>',
     );
     expect(editor.can().undo()).toBe(true);
+  });
+
+  it('renders readable text in dark mode', () => {
+    const { container } = render(<BubbleMenuEditor content="Label" />);
+    expect(getEditor(container).dom).toHaveClass('prose', 'dark:prose-invert');
+  });
+
+  it('styles the menu with theme tokens instead of fixed white', () => {
+    const { container } = render(<BubbleMenuEditor content="Label" />);
+    const { editor } = getEditor(container);
+    act(() => {
+      editor.chain().selectAll().toggleBold().run();
+    });
+
+    // The bubble menu itself is only attached while it is shown.
+    const menu = render(<Menu editor={editor} />);
+    const buttons = [...menu.container.querySelectorAll('button')];
+    expect(buttons.length).toBeGreaterThan(0);
+    for (const button of buttons)
+      expect(button.className).not.toMatch(/\b(bg|text)-white\b/);
+
+    const active = buttons.filter(b => b.getAttribute('data-state') === 'on');
+    expect(active.length).toBeGreaterThan(0);
+    for (const button of active)
+      expect(button).toHaveClass(
+        'data-[state=on]:bg-primary',
+        'data-[state=on]:text-primary-foreground',
+      );
   });
 
   it('shows the placeholder when empty', () => {
@@ -154,6 +182,38 @@ describe('RichTextEditor', () => {
       editor.chain().toggleBulletList().toggleHeading({ level: 2 }).run();
     });
     expect(editor.isActive('heading', { level: 2 })).toBe(true);
+  });
+
+  it('keeps the block type select controlled outside paragraphs and headings', () => {
+    const { container } = render(
+      <RichTextEditor field={fieldMock('<p>Text</p>')} />,
+    );
+    const { editor } = getEditor(container);
+    const select = screen.getByRole('combobox');
+    expect(select).toHaveTextContent('Paragraph');
+
+    // A code block is neither a paragraph nor a heading.
+    act(() => {
+      editor.chain().selectAll().toggleCodeBlock().run();
+    });
+    expect(editor.isActive('codeBlock')).toBe(true);
+    expect(select).toHaveTextContent('Text style');
+
+    act(() => {
+      editor.chain().toggleCodeBlock().toggleHeading({ level: 3 }).run();
+    });
+    expect(select).toHaveTextContent('Heading 3');
+
+    // Radix warns when a controlled select gets an undefined value.
+    const messages = [...warn.mock.calls, ...error.mock.calls].map(
+      (args: unknown[]) => args.join(' '),
+    );
+    expect(messages.filter(m => m.includes('controlled'))).toEqual([]);
+  });
+
+  it('renders readable text in dark mode', () => {
+    const { container } = render(<RichTextEditor field={fieldMock('Hi')} />);
+    expect(getEditor(container).dom).toHaveClass('prose', 'dark:prose-invert');
   });
 
   it('sends an empty string when the content is cleared', () => {
