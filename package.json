@@ -31,9 +31,9 @@
   "bugs": {
     "url": "https://github.com/SahinurDEV/easy-quick-form/issues"
   },
-  "homepage": "https://easy-quick-form.vercel.app",
+  "homepage": "https://eqf.sahinur.dev",
   "devDependencies": {
-    "prettier": "^3.10.1"
+    "prettier": "^3.10.3"
   },
   "pnpm": {
     "overrides": {

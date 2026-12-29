@@ -17,6 +17,9 @@ import {
 } from '@/components/ui/Popover';
 import type { ControllerRenderProps, FieldValues } from 'react-hook-form';
 
+// Lower-cased and decomposed, so "ো" matches however the keyboard typed it.
+const fold = (text: string) => text.normalize('NFD').toLowerCase().trim();
+
 interface Props {
   field?: ControllerRenderProps<FieldValues, string>;
   options: {
@@ -46,7 +49,15 @@ export function Combobox({ options, field }: Props) {
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0">
-        <Command>
+        {/* cmdk searches item values, which are ids here: match labels instead */}
+        <Command
+          filter={(itemValue, search) => {
+            const label = options.find(
+              option => option.value.toLowerCase() === itemValue,
+            )?.label;
+            return label && fold(label).includes(fold(search)) ? 1 : 0;
+          }}
+        >
           <CommandInput placeholder="Search an option..." className="h-9" />
           <CommandEmpty>No option found.</CommandEmpty>
           <CommandGroup>

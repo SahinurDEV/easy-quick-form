@@ -91,6 +91,13 @@ export const googleLogin = catchAsyncError(
     if (!payload?.email)
       return next(new AppError('Google account has no email!', 400));
 
+    // Accounts are matched by email, so only trust an address Google has
+    // verified; otherwise an unverified claim could take over an account.
+    if (payload.email_verified !== true)
+      return next(
+        new AppError('Your Google email address is not verified.', 401),
+      );
+
     const { email, name, picture } = payload;
 
     // Find the existing account or provision one for this Google user.
