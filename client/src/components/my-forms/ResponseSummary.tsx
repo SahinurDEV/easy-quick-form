@@ -1,13 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
-import { format } from 'date-fns';
-import dayjs from 'dayjs';
-import relativeTime from 'dayjs/plugin/relativeTime';
 
 import LoadingSvg from '@/assets/loading.svg';
 import useAxiosPrivate from '../../hooks/useAxiosPrivate';
 import Error from '../../pages/Error';
-
-dayjs.extend(relativeTime);
+import { useT, type AppKey } from '../../i18n';
 
 export type QuestionSummary = {
   key: string;
@@ -41,34 +37,38 @@ export type ResponseSummaryData = {
   questionsTruncated: boolean;
 };
 
-const TYPE_LABELS: Record<string, string> = {
-  'single-line': 'Short text',
-  'multi-line': 'Long text',
-  'rich-text': 'Rich text',
-  number: 'Number',
-  'multi-choice': 'Multiple choice',
-  dropdown: 'Dropdown',
-  combobox: 'Combobox',
-  checklist: 'Checklist',
-  checkbox: 'Checkbox',
-  switch: 'Switch',
-  date: 'Date',
-  'date-range': 'Date range',
-  time: 'Time',
-  'file-upload': 'File upload',
+const TYPE_LABELS: Record<string, AppKey> = {
+  'single-line': 'summary.type.single-line',
+  'multi-line': 'summary.type.multi-line',
+  'rich-text': 'summary.type.rich-text',
+  number: 'summary.type.number',
+  'multi-choice': 'summary.type.multi-choice',
+  dropdown: 'summary.type.dropdown',
+  combobox: 'summary.type.combobox',
+  checklist: 'summary.type.checklist',
+  checkbox: 'summary.type.checkbox',
+  switch: 'summary.type.switch',
+  date: 'summary.type.date',
+  'date-range': 'summary.type.date-range',
+  time: 'summary.type.time',
+  'file-upload': 'summary.type.file-upload',
 };
 
-const numberFormat = new Intl.NumberFormat('en', { maximumFractionDigits: 2 });
-const formatNumber = (value: number) => numberFormat.format(value);
-const plural = (count: number, one: string, many = one + 's') =>
-  `${formatNumber(count)} ${count === 1 ? one : many}`;
+const FRACTION: Intl.NumberFormatOptions = { maximumFractionDigits: 2 };
+
 const percent = (count: number, of: number) =>
   of > 0 ? Math.round((count / of) * 100) : 0;
 
 // "2026-12-29" is a calendar day, not a moment: keep it out of time zones.
-const dayLabel = (date: string) => {
-  const [year, month, day] = date.split('-').map(Number);
-  return format(new Date(year, month - 1, day), 'MMM d');
+const useDayLabel = () => {
+  const { date: formatDate } = useT();
+  return (date: string) => {
+    const [year, month, day] = date.split('-').map(Number);
+    return formatDate(new Date(year, month - 1, day), {
+      month: 'short',
+      day: 'numeric',
+    });
+  };
 };
 
 const browserTimeZone = () => {
@@ -82,6 +82,7 @@ const browserTimeZone = () => {
 export default function ResponseSummary({ formId }: { formId: string }) {
   const axiosPrivate = useAxiosPrivate();
   const timeZone = browserTimeZone();
+  const { t, number, date, relativeTime } = useT();
 
   const { data, isPending, isError } = useQuery<ResponseSummaryData>({
     queryKey: ['forms', formId, 'responses', 'summary', timeZone],
@@ -95,7 +96,7 @@ export default function ResponseSummary({ formId }: { formId: string }) {
     return (
       <img
         src={LoadingSvg}
-        alt="Loading Spinner"
+        alt={t('common.loading')}
         className="mx-auto my-8 h-20"
       />
     );
@@ -104,29 +105,24 @@ export default function ResponseSummary({ formId }: { formId: string }) {
   return (
     <div className="space-y-4">
       <dl className="grid grid-cols-3 gap-2 sm:gap-3">
-        <Stat label="Responses" value={formatNumber(data.total)} />
         <Stat
-          label="First"
-          value={
-            data.firstResponseAt
-              ? format(new Date(data.firstResponseAt), 'MMM d, y')
-              : '-'
-          }
+          label={t('myForms.responses')}
+          value={number(data.total, FRACTION)}
         />
         <Stat
-          label="Latest"
-          value={
-            data.lastResponseAt ? dayjs(data.lastResponseAt).fromNow() : '-'
-          }
+          label={t('summary.first')}
+          value={data.firstResponseAt ? date(data.firstResponseAt) : '-'}
+        />
+        <Stat
+          label={t('summary.latest')}
+          value={data.lastResponseAt ? relativeTime(data.lastResponseAt) : '-'}
         />
       </dl>
 
       <PerDayChart days={data.perDay} />
 
       {data.questions.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          No answers to summarise yet.
-        </p>
+        <p className="text-sm text-muted-foreground">{t('summary.empty')}</p>
       ) : (
         <ol className="space-y-4">
           {data.questions.map(question => (
@@ -138,7 +134,7 @@ export default function ResponseSummary({ formId }: { formId: string }) {
       )}
       {data.questionsTruncated ? (
         <p className="text-sm text-muted-foreground">
-          Only the {data.questions.length} most recent questions are shown.
+          {t('summary.truncated', { number: data.questions.length })}
         </p>
       ) : null}
     </div>
@@ -157,6 +153,8 @@ function Stat({ label, value }: { label: string; value: string }) {
 }
 
 function PerDayChart({ days }: { days: ResponseSummaryData['perDay'] }) {
+  const { t, number } = useT();
+  const dayLabel = useDayLabel();
   const total = days.reduce((sum, day) => sum + day.count, 0);
   const peak = days.reduce(
     (best, day) => (day.count > best.count ? day : best),
@@ -164,8 +162,13 @@ function PerDayChart({ days }: { days: ResponseSummaryData['perDay'] }) {
   );
   const caption =
     total === 0
-      ? `No responses in the last ${days.length} days.`
-      : `${plural(total, 'response')} in the last ${days.length} days. Busiest day: ${dayLabel(peak.date)} (${formatNumber(peak.count)}).`;
+      ? t('summary.perDayNone', { days: days.length })
+      : t('summary.perDayCaption', {
+          count: total,
+          days: days.length,
+          day: dayLabel(peak.date),
+          peak: peak.count,
+        });
 
   return (
     <section
@@ -173,7 +176,7 @@ function PerDayChart({ days }: { days: ResponseSummaryData['perDay'] }) {
       className="rounded-lg border border-border bg-card p-4 text-card-foreground"
     >
       <h3 id="summary-per-day" className="text-sm font-medium">
-        Responses per day
+        {t('summary.perDay')}
       </h3>
       <p className="mt-1 text-sm text-muted-foreground">{caption}</p>
       {total > 0 ? (
@@ -186,7 +189,10 @@ function PerDayChart({ days }: { days: ResponseSummaryData['perDay'] }) {
             {days.map(day => (
               <div
                 key={day.date}
-                title={`${dayLabel(day.date)}: ${plural(day.count, 'response')}`}
+                title={t('summary.dayCount', {
+                  day: dayLabel(day.date),
+                  count: day.count,
+                })}
                 className="flex h-full min-w-0 flex-1 items-end"
               >
                 {day.count > 0 ? (
@@ -205,16 +211,16 @@ function PerDayChart({ days }: { days: ResponseSummaryData['perDay'] }) {
             className="mt-1 flex justify-between text-xs text-muted-foreground"
           >
             <span>{dayLabel(days[0].date)}</span>
-            <span>Tallest bar: {formatNumber(peak.count)}</span>
+            <span>{t('summary.tallest', { number: peak.count })}</span>
             <span>{dayLabel(days[days.length - 1].date)}</span>
           </div>
           {/* The same numbers for screen readers. */}
           <table className="sr-only">
-            <caption>Days with responses</caption>
+            <caption>{t('summary.daysTable')}</caption>
             <thead>
               <tr>
-                <th scope="col">Day</th>
-                <th scope="col">Responses</th>
+                <th scope="col">{t('summary.day')}</th>
+                <th scope="col">{t('myForms.responses')}</th>
               </tr>
             </thead>
             <tbody>
@@ -223,7 +229,7 @@ function PerDayChart({ days }: { days: ResponseSummaryData['perDay'] }) {
                 .map(day => (
                   <tr key={day.date}>
                     <th scope="row">{dayLabel(day.date)}</th>
-                    <td>{day.count}</td>
+                    <td>{number(day.count)}</td>
                   </tr>
                 ))}
             </tbody>
@@ -236,72 +242,92 @@ function PerDayChart({ days }: { days: ResponseSummaryData['perDay'] }) {
 
 function QuestionCard({ question }: { question: QuestionSummary }) {
   const { kind, type, answered } = question;
+  const { t, rich, number, date, relativeTime } = useT();
 
   return (
     <section className="rounded-lg border border-border bg-card p-4 text-card-foreground">
       <h3 className="break-words text-sm font-medium">{question.question}</h3>
       <p className="mt-1 text-xs text-muted-foreground">
-        {TYPE_LABELS[type] ?? 'Question'} · {plural(answered, 'answer')}
-        {question.inForm ? '' : ' · no longer in the form'}
+        {[
+          t(TYPE_LABELS[type] ?? 'summary.type.other'),
+          t('summary.answers', { count: answered }),
+          ...(question.inForm ? [] : [t('summary.notInForm')]),
+        ].join(' · ')}
       </p>
 
       <div className="mt-3">
         {kind === 'choice' ? (
           <ChoiceBars question={question} />
         ) : answered === 0 ? (
-          <p className="text-sm text-muted-foreground">No answers yet.</p>
+          <p className="text-sm text-muted-foreground">
+            {t('summary.noAnswers')}
+          </p>
         ) : kind === 'number' ? (
           question.numbers ? (
             <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               <Stat
-                label="Minimum"
-                value={formatNumber(question.numbers.min)}
+                label={t('summary.minimum')}
+                value={number(question.numbers.min, FRACTION)}
               />
               <Stat
-                label="Maximum"
-                value={formatNumber(question.numbers.max)}
+                label={t('summary.maximum')}
+                value={number(question.numbers.max, FRACTION)}
               />
               <Stat
-                label="Average"
-                value={formatNumber(question.numbers.average)}
+                label={t('summary.average')}
+                value={number(question.numbers.average, FRACTION)}
               />
               <Stat
-                label="Median"
-                value={formatNumber(question.numbers.median)}
+                label={t('summary.median')}
+                value={number(question.numbers.median, FRACTION)}
               />
             </dl>
           ) : (
             <p className="text-sm text-muted-foreground">
-              None of the answers is a number.
+              {t('summary.noNumbers')}
             </p>
           )
         ) : kind === 'date' ? (
           question.dates ? (
             <p className="text-sm">
-              From{' '}
-              <span className="font-medium">
-                {format(new Date(question.dates.earliest), 'PPP')}
-              </span>{' '}
-              to{' '}
-              <span className="font-medium">
-                {format(new Date(question.dates.latest), 'PPP')}
-              </span>
+              {rich('summary.dateRange', {
+                from: (
+                  <span key="from" className="font-medium">
+                    {date(question.dates.earliest, { dateStyle: 'long' })}
+                  </span>
+                ),
+                to: (
+                  <span key="to" className="font-medium">
+                    {date(question.dates.latest, { dateStyle: 'long' })}
+                  </span>
+                ),
+              })}
             </p>
           ) : (
             <p className="text-sm text-muted-foreground">
-              None of the answers is a date.
+              {t('summary.noDates')}
             </p>
           )
         ) : kind === 'files' ? (
           <p className="text-sm">
-            <span className="font-medium">
-              {plural(question.files?.count ?? 0, 'file')}
-            </span>{' '}
-            in {plural(question.files?.responses ?? 0, 'response')}
+            {rich('summary.files', {
+              files: (
+                <span key="files" className="font-medium">
+                  {t('summary.fileCount', {
+                    count: question.files?.count ?? 0,
+                  })}
+                </span>
+              ),
+              responses: t('summary.responseCount', {
+                count: question.files?.responses ?? 0,
+              }),
+            })}
           </p>
         ) : (
           <>
-            <p className="text-xs text-muted-foreground">Latest answers</p>
+            <p className="text-xs text-muted-foreground">
+              {t('summary.latestAnswers')}
+            </p>
             <ul className="mt-1 space-y-2">
               {(question.latest ?? []).map((entry, index) => (
                 <li
@@ -312,7 +338,7 @@ function QuestionCard({ question }: { question: QuestionSummary }) {
                     {entry.answer}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    {dayjs(entry.submittedAt).fromNow()}
+                    {relativeTime(entry.submittedAt)}
                   </p>
                 </li>
               ))}
@@ -326,8 +352,11 @@ function QuestionCard({ question }: { question: QuestionSummary }) {
 
 function ChoiceBars({ question }: { question: QuestionSummary }) {
   const options = question.options ?? [];
+  const { t, number } = useT();
   if (options.length === 0)
-    return <p className="text-sm text-muted-foreground">No answers yet.</p>;
+    return (
+      <p className="text-sm text-muted-foreground">{t('summary.noAnswers')}</p>
+    );
 
   return (
     <>
@@ -339,7 +368,7 @@ function ChoiceBars({ question }: { question: QuestionSummary }) {
               <div className="flex items-baseline justify-between gap-3 text-sm">
                 <span className="min-w-0 break-words">{label}</span>
                 <span className="shrink-0 tabular-nums text-muted-foreground">
-                  {formatNumber(count)} ({share}%)
+                  {number(count)} ({number(share)}%)
                 </span>
               </div>
               <div
@@ -357,14 +386,12 @@ function ChoiceBars({ question }: { question: QuestionSummary }) {
       </ul>
       {question.moreOptions ? (
         <p className="mt-2 text-xs text-muted-foreground">
-          And {plural(question.moreOptions, 'other answer')}.
+          {t('summary.moreOptions', { count: question.moreOptions })}
         </p>
       ) : null}
       {question.type === 'checklist' && question.answered > 0 ? (
         <p className="mt-2 text-xs text-muted-foreground">
-          Share of the {plural(question.answered, 'response')} that ticked a
-          box. People can tick several, so the shares can add up to more than
-          100%.
+          {t('summary.checklistNote', { count: question.answered })}
         </p>
       ) : null}
     </>

@@ -25,6 +25,36 @@ import {
   toUploadFormData,
 } from '../../utils/fileUpload';
 import { Button } from '../ui/Button';
+import { useFormT, type FormKey } from '../../i18n';
+
+/** Why the server refused a file, in the words of the form's language. */
+const UPLOAD_ERROR_REASONS: Record<string, FormKey> = {
+  FORM_CLOSED: 'upload.reason.closed',
+  UPLOAD_TOO_LARGE: 'upload.reason.tooLarge',
+  UPLOAD_TYPE_NOT_ALLOWED: 'upload.reason.type',
+  UPLOAD_EMPTY: 'upload.reason.empty',
+  UPLOADS_UNAVAILABLE: 'upload.reason.unavailable',
+};
+
+const UPLOAD_STATUS_REASONS: Record<number, FormKey> = {
+  413: 'upload.reason.tooLarge',
+  415: 'upload.reason.type',
+  429: 'upload.reason.rateLimit',
+  507: 'upload.reason.unavailable',
+};
+
+/** The server's message is English: the reason is told by code and status. */
+const uploadErrorReason = (error: unknown): FormKey => {
+  if (!isAxiosError(error) || !error.response) return 'upload.reason.retry';
+  const { status, data } = error.response;
+  const code = (data as { code?: unknown } | undefined)?.code;
+  if (
+    typeof code === 'string' &&
+    Object.prototype.hasOwnProperty.call(UPLOAD_ERROR_REASONS, code)
+  )
+    return UPLOAD_ERROR_REASONS[code];
+  return UPLOAD_STATUS_REASONS[status] ?? 'upload.reason.retry';
+};
 
 interface Props {
   formElement: FormElementsType;
@@ -41,6 +71,7 @@ const itemKey = (item: FileFieldItem) => (item.uploading ? item.key : item.id);
  */
 export default function FileUploadField({ formElement, field }: Props) {
   const { id: formId } = useParams();
+  const { t, locale } = useFormT();
   const settings = getFileUploadSettings(formElement);
   const inputRef = useRef<HTMLInputElement>(null);
   const [isDragOver, setIsDragOver] = useState(false);
@@ -60,7 +91,6 @@ export default function FileUploadField({ formElement, field }: Props) {
 
   const disabled = !field || !form || !formId;
   const isFull = items.length >= settings.maxFiles;
-  const fileWord = settings.maxFiles === 1 ? 'file' : 'files';
 
   const uploadFile = async (file: File, key: string) => {
     const isThisUpload = (item: FileFieldItem) =>
@@ -76,11 +106,12 @@ export default function FileUploadField({ formElement, field }: Props) {
       );
     } catch (error) {
       commit(items => items.filter(item => !isThisUpload(item)));
-      const message =
-        isAxiosError(error) && typeof error.response?.data?.message === 'string'
-          ? error.response.data.message
-          : 'Please try again.';
-      toast.error(`Could not upload "${file.name}". ${message}`);
+      toast.error(
+        t('upload.failed', {
+          name: file.name,
+          reason: t(uploadErrorReason(error), { size: settings.maxSizeMb }),
+        }),
+      );
     }
   };
 
@@ -90,14 +121,12 @@ export default function FileUploadField({ formElement, field }: Props) {
 
     for (const file of files) {
       if (room <= 0) {
-        toast.error(
-          `You can attach at most ${settings.maxFiles} ${fileWord} here`,
-        );
+        toast.error(t('upload.tooMany', { count: settings.maxFiles }));
         break;
       }
       const problem = checkFile(file, settings);
       if (problem) {
-        toast.error(problem);
+        toast.error(t(problem.key, problem.params));
         continue;
       }
       room--;
@@ -150,13 +179,14 @@ export default function FileUploadField({ formElement, field }: Props) {
           onClick={() => inputRef.current?.click()}
         >
           <UploadIcon className="h-4 w-4" />
-          Choose {fileWord}
+          {t('upload.choose', { count: settings.maxFiles })}
         </Button>
         <p className="mt-2 text-xs text-muted-foreground">
-          {describeKinds(settings.kinds)} · up to {settings.maxSizeMb} MB
-          {settings.maxFiles > 1
-            ? ` each · at most ${settings.maxFiles} files`
-            : ''}
+          {t(settings.maxFiles > 1 ? 'upload.hintMany' : 'upload.hint', {
+            types: describeKinds(settings.kinds),
+            size: settings.maxSizeMb,
+            count: settings.maxFiles,
+          })}
         </p>
       </div>
       {items.length > 0 ? (
@@ -175,14 +205,16 @@ export default function FileUploadField({ formElement, field }: Props) {
                 {item.name}
               </span>
               <span className="shrink-0 text-xs text-muted-foreground">
-                {item.uploading ? 'Uploading…' : formatFileSize(item.size)}
+                {item.uploading
+                  ? t('upload.uploading')
+                  : formatFileSize(item.size, locale)}
               </span>
               <Button
                 type="button"
                 variant="ghost"
                 size="icon"
                 className="h-7 w-7 shrink-0 rounded-full"
-                aria-label={`Remove ${item.name}`}
+                aria-label={t('upload.remove', { name: item.name })}
                 onClick={() =>
                   commit(items =>
                     items.filter(other => itemKey(other) !== itemKey(item)),

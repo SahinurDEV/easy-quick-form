@@ -1,6 +1,5 @@
 import * as React from 'react';
 import { CalendarDaysIcon } from 'lucide-react';
-import { format } from 'date-fns';
 import { DateRange } from 'react-day-picker';
 
 import { cn } from '@/lib/utils';
@@ -12,6 +11,7 @@ import {
   PopoverTrigger,
 } from '@/components/ui/Popover';
 import type { ControllerRenderProps, FieldValues } from 'react-hook-form';
+import { useFormT } from '@/i18n';
 
 interface Props extends React.HTMLAttributes<HTMLDivElement> {
   field?: ControllerRenderProps<FieldValues, string>;
@@ -22,6 +22,7 @@ export function DateRangePicker({ className, field }: Props) {
   const date: DateRange | undefined = field
     ? (field.value ?? undefined)
     : localDate;
+  const { t, date: formatDate } = useFormT();
 
   return (
     <div className={cn('grid gap-2', className)}>
@@ -38,14 +39,13 @@ export function DateRangePicker({ className, field }: Props) {
             {date?.from ? (
               date.to ? (
                 <>
-                  {format(date.from, 'LLL dd, y')} -{' '}
-                  {format(date.to, 'LLL dd, y')}
+                  {formatDate(date.from)} - {formatDate(date.to)}
                 </>
               ) : (
-                format(date.from, 'LLL dd, y')
+                formatDate(date.from)
               )
             ) : (
-              <span>Pick a date range</span>
+              <span>{t('field.pickDateRange')}</span>
             )}
             <CalendarDaysIcon className="ml-auto h-4 w-4" />
           </Button>

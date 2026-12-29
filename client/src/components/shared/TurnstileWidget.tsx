@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
+import { useFormT } from '../../i18n';
+
 const SCRIPT_URL =
   'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
 
@@ -9,6 +11,7 @@ interface TurnstileApi {
     options: {
       sitekey: string;
       theme?: 'light' | 'dark' | 'auto';
+      language?: string;
       callback: (token: string) => void;
       'expired-callback': () => void;
       'error-callback': () => void;
@@ -67,6 +70,7 @@ export default function TurnstileWidget({
   const widgetRef = useRef<{ api: TurnstileApi; id: string } | null>(null);
   const onTokenRef = useRef(onToken);
   const [failed, setFailed] = useState(false);
+  const { t, locale } = useFormT();
 
   useEffect(() => {
     onTokenRef.current = onToken;
@@ -80,6 +84,8 @@ export default function TurnstileWidget({
         if (cancelled || !containerRef.current) return;
         const id = api.render(containerRef.current, {
           sitekey: siteKey,
+          // Cloudflare's own texts, in the language of the form.
+          language: locale,
           // The app has its own theme switch, which wins over the system one.
           theme: document.documentElement.classList.contains('dark')
             ? 'dark'
@@ -104,7 +110,7 @@ export default function TurnstileWidget({
         widgetRef.current = null;
       }
     };
-  }, [siteKey]);
+  }, [siteKey, locale]);
 
   useEffect(() => {
     if (resetKey === 0 || !widgetRef.current) return;
@@ -116,8 +122,7 @@ export default function TurnstileWidget({
       <div ref={containerRef} data-testid="turnstile-widget" />
       {failed ? (
         <p role="alert" className="text-sm text-destructive">
-          The “I am human” check could not be loaded. Check your connection,
-          turn off content blockers for this page and reload it.
+          {t('form.turnstile.blocked')}
         </p>
       ) : null}
     </div>

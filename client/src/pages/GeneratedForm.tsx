@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import toast from 'react-hot-toast';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
@@ -49,24 +49,67 @@ import {
 } from '../utils/embed';
 import { isStepSkipped, splitIntoSteps } from '../utils/steps';
 import { cn } from '../lib/utils';
+import {
+  FormLanguageProvider,
+  resolveFormLocale,
+  useFormT,
+  type FormKey,
+} from '../i18n';
 
-const DEFAULT_CLOSED_MESSAGE = 'The form is no longer accepting submissions';
-const DEFAULT_THANK_YOU_MESSAGE = 'Your response has been recorded.';
 /** How long the destination is shown before the redirect. */
 const REDIRECT_DELAY_MS = 1500;
 
-const REQUIRED_MESSAGE = 'Please fill all required fields';
-const UPLOADING_MESSAGE = 'Please wait until your files are uploaded';
+/** What keeps a question from being passed: said in the form's language. */
+type Problem = { id: string; kind: 'required' | 'uploading' };
+
+const PROBLEM_MESSAGES: Record<Problem['kind'], FormKey> = {
+  required: 'form.error.required',
+  uploading: 'form.error.uploading',
+};
+
+/** Errors the server names by code, in the words of the form's language. */
+const SUBMIT_ERROR_MESSAGES: Record<string, FormKey> = {
+  FORM_CLOSED: 'form.closed',
+  REQUIRED_FIELDS: 'form.error.required',
+  TURNSTILE_FAILED: 'form.turnstile.failed',
+  TURNSTILE_UNAVAILABLE: 'form.turnstile.unavailable',
+  FILES_UNAVAILABLE: 'form.error.filesUnavailable',
+};
+
+/**
+ * The text for a refused submission. The server's own message is English, so
+ * it is never shown as it is: known cases are told apart by status and code.
+ */
+/** The owner's own text for a form that closed while it was filled in. */
+const ownClosedMessage = (error: unknown) => {
+  if (!isAxiosError(error)) return null;
+  const body = error.response?.data as
+    { code?: unknown; data?: { customClosedMessage?: unknown } } | undefined;
+  const text = body?.code === 'FORM_CLOSED' && body.data?.customClosedMessage;
+  return typeof text === 'string' && text ? text : null;
+};
+
+const submitErrorMessage = (error: unknown): FormKey => {
+  if (!isAxiosError(error) || !error.response) return 'form.error.submit';
+  if (error.response.status === 429) return 'form.error.rateLimit';
+  const code = (error.response.data as { code?: unknown } | undefined)?.code;
+  return (
+    (typeof code === 'string' &&
+    Object.prototype.hasOwnProperty.call(SUBMIT_ERROR_MESSAGES, code)
+      ? SUBMIT_ERROR_MESSAGES[code]
+      : undefined) ?? 'form.error.submit'
+  );
+};
 
 /** The first of these elements that keeps the form from going on, if any. */
 const findProblem = (
   elements: FormElementsType[],
   values: Record<string, unknown>,
-): { id: string; message: string } | null => {
+): Problem | null => {
   for (const { id, required, type } of elements) {
     const value = values[id];
     if (type === FILE_UPLOAD_ELEMENT_TYPE && isUploading(value))
-      return { id, message: UPLOADING_MESSAGE };
+      return { id, kind: 'uploading' };
     if (
       required &&
       (!value ||
@@ -74,7 +117,7 @@ const findProblem = (
         (type === FILE_UPLOAD_ELEMENT_TYPE &&
           uploadedFileIds(value).length === 0))
     )
-      return { id, message: REQUIRED_MESSAGE };
+      return { id, kind: 'required' };
   }
   return null;
 };
@@ -91,34 +134,55 @@ interface Props {
   disabled?: boolean;
 }
 
-const ClearFormButton = ({ onClear, disabled = false }: Props) => (
-  <AlertDialog>
-    <AlertDialogTrigger asChild>
-      <Button
-        type="button"
-        variant="ghost"
-        disabled={disabled}
-        className="text-primary hover:bg-primary/10 hover:text-primary"
-      >
-        Clear Form
-      </Button>
-    </AlertDialogTrigger>
-    <AlertDialogContent>
-      <AlertDialogHeader>
-        <AlertDialogTitle>Clear Form?</AlertDialogTitle>
-        <AlertDialogDescription>
-          Are you sure you want to clear the form? This action is irreversible
-          and will permanently remove all the progress in the current form.
-        </AlertDialogDescription>
-      </AlertDialogHeader>
-      <AlertDialogFooter className="sm:space-x-4">
-        <AlertDialogAction onClick={onClear} type="reset">
-          Yes, clear form
-        </AlertDialogAction>
-        <AlertDialogCancel>Cancel</AlertDialogCancel>
-      </AlertDialogFooter>
-    </AlertDialogContent>
-  </AlertDialog>
+const ClearFormButton = ({ onClear, disabled = false }: Props) => {
+  const { t } = useFormT();
+
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          disabled={disabled}
+          className="text-primary hover:bg-primary/10 hover:text-primary"
+        >
+          {t('form.clear')}
+        </Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{t('form.clearTitle')}</AlertDialogTitle>
+          <AlertDialogDescription>
+            {t('form.clearDescription')}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter className="sm:space-x-4">
+          <AlertDialogAction onClick={onClear} type="reset">
+            {t('form.clearConfirm')}
+          </AlertDialogAction>
+          <AlertDialogCancel>{t('form.cancel')}</AlertDialogCancel>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+};
+
+/** The frame of the page: the same with and without the texts of the form. */
+const PageHeader = ({ children }: { children?: ReactNode }) => (
+  <header className="fixed left-0 right-0 top-0 z-30 border-b bg-background/80 backdrop-blur-sm">
+    <div className="mx-auto flex h-16 w-full max-w-[1440px] items-center justify-between gap-3 px-4 sm:px-6">
+      <Link to="/" className="shrink-0">
+        {/* The name of the app is not translated. */}
+        <h1
+          lang="en"
+          className="font-cursive text-2xl font-bold text-primary sm:text-3xl"
+        >
+          Easy Quick Form
+        </h1>
+      </Link>
+      {children}
+    </div>
+  </header>
 );
 
 export default function GeneratedForm() {
@@ -130,20 +194,74 @@ export default function GeneratedForm() {
   const [embedded] = useState(
     () => searchParams.get('embed') === '1' || isFramed(),
   );
-  const [submitted, setSubmitted] = useState(false);
-  // A form with page breaks shows one step at a time: this is the one.
-  const [stepIndex, setStepIndex] = useState(0);
-  // The question that stopped "Next", named under it until it is answered.
-  const [invalid, setInvalid] = useState<{
-    id: string;
-    message: string;
-  } | null>(null);
-  const rootRef = useRef<HTMLFormElement>(null);
 
   const { data, isPending, isError } = useQuery<FormType>({
     queryKey: ['forms', id],
     queryFn: () => axios('/forms/' + id).then(res => res.data.data.form),
   });
+
+  useTitle(data?.name || 'Easy Quick Form');
+
+  // The page around an embedded form shows through between the questions.
+  useEffect(() => {
+    if (!embedded) return;
+    // index.html sets this before the first paint for ?embed=1.
+    document.documentElement.classList.add('embed');
+    return () => document.documentElement.classList.remove('embed');
+  }, [embedded]);
+
+  // No text until the form says which language its page is in: that way a
+  // respondent loads the texts of one language only.
+  const spinner = (
+    <div
+      aria-busy="true"
+      className={cn(
+        'flex flex-col',
+        embedded ? 'bg-transparent' : 'min-h-[100dvh] bg-muted',
+      )}
+    >
+      {embedded ? null : <PageHeader />}
+      <img
+        src={LoadingSvg}
+        alt=""
+        data-testid="form-loading"
+        className={cn('mx-auto h-20', embedded ? 'my-6' : 'mt-24')}
+      />
+    </div>
+  );
+  if (isPending) return spinner;
+
+  return (
+    <FormLanguageProvider
+      // The owner chooses the language of the form's own texts; the page an
+      // embedded form sits in may ask for another one with ?lang=.
+      locale={resolveFormLocale(
+        data?.language,
+        embedded ? searchParams.get('lang') : null,
+      )}
+      fallback={spinner}
+    >
+      <FormPage id={id} data={data} isError={isError} embedded={embedded} />
+    </FormLanguageProvider>
+  );
+}
+
+interface FormPageProps {
+  id?: string;
+  /** Missing when the form could not be loaded. */
+  data?: FormType;
+  isError: boolean;
+  embedded: boolean;
+}
+
+function FormPage({ id, data, isError, embedded }: FormPageProps) {
+  const { t, rich } = useFormT();
+  const [submitted, setSubmitted] = useState(false);
+  // A form with page breaks shows one step at a time: this is the one.
+  const [stepIndex, setStepIndex] = useState(0);
+  // The question that stopped "Next", named under it until it is answered.
+  const [invalid, setInvalid] = useState<Problem | null>(null);
+  const rootRef = useRef<HTMLFormElement>(null);
 
   const isClosed = data ? (data.closed ?? !data.isActive) : false;
   const needsTurnstile = Boolean(data?.turnstileRequired) && !isClosed;
@@ -194,21 +312,12 @@ export default function GeneratedForm() {
       setSubmitted(true);
     },
     onError: error => {
-      const message = isAxiosError(error)
-        ? (error.response?.data as { message?: unknown } | undefined)?.message
-        : undefined;
-      toast.error(
-        typeof message === 'string' && message
-          ? message
-          : 'Error submitting form',
-      );
+      toast.error(ownClosedMessage(error) ?? t(submitErrorMessage(error)));
       // The form may have closed while it was being filled in.
       if (isAxiosError(error) && error.response?.status === 400)
         queryClient.invalidateQueries({ queryKey: ['forms', id] });
     },
   });
-
-  useTitle(data?.name || 'Easy Quick Form');
 
   const form = useForm();
 
@@ -230,14 +339,6 @@ export default function GeneratedForm() {
     setStepIndex(0);
     setSubmitted(false);
   };
-
-  // The page around an embedded form shows through between the questions.
-  useEffect(() => {
-    if (!embedded) return;
-    // index.html sets this before the first paint for ?embed=1.
-    document.documentElement.classList.add('embed');
-    return () => document.documentElement.classList.remove('embed');
-  }, [embedded]);
 
   // An embedded form reports its height, so the frame can fit it.
   useEffect(() => {
@@ -355,8 +456,8 @@ export default function GeneratedForm() {
   };
 
   /** Stops at a problem: says what it is, where, and puts the cursor there. */
-  const showProblem = (problem: { id: string; message: string }) => {
-    toast.error(problem.message);
+  const showProblem = (problem: Problem) => {
+    toast.error(t(PROBLEM_MESSAGES[problem.kind]));
     if (!isMultiStep) return;
     const step = steps.find(({ elements }) =>
       elements.some(({ id }) => id === problem.id),
@@ -387,8 +488,7 @@ export default function GeneratedForm() {
       ({ id, type }) =>
         type === FILE_UPLOAD_ELEMENT_TYPE && isUploading(form.getValues(id)),
     );
-    if (uploading)
-      return showProblem({ id: uploading.id, message: UPLOADING_MESSAGE });
+    if (uploading) return showProblem({ id: uploading.id, kind: 'uploading' });
     const previous = shownSteps[position - 1];
     if (previous) goToStep(previous.index);
   };
@@ -431,7 +531,7 @@ export default function GeneratedForm() {
       }));
 
     if (needsTurnstile && !turnstileToken) {
-      toast.error('Please complete the “I am human” check first');
+      toast.error(t('form.turnstile.first'));
       return;
     }
 
@@ -442,6 +542,10 @@ export default function GeneratedForm() {
     'mx-auto h-full w-full max-w-[720px]',
     embedded ? 'p-1' : 'mt-16 p-5',
   );
+  const stepText = t('form.step', {
+    current: position + 1,
+    total: shownSteps.length,
+  });
 
   return (
     <Form {...form}>
@@ -470,43 +574,28 @@ export default function GeneratedForm() {
         }}
       >
         {embedded ? null : (
-          <header className="fixed left-0 right-0 top-0 z-30 border-b bg-background/80 backdrop-blur-sm">
-            <div className="mx-auto flex h-16 w-full max-w-[1440px] items-center justify-between px-6">
-              <Link to="/">
-                <h1 className="font-cursive text-3xl font-bold text-primary">
-                  Easy Quick Form
-                </h1>
-              </Link>
-              <div className="flex items-center gap-6">
-                <ThemeToggle />
-                {isClosed || submitted ? null : (
-                  <>
-                    <ClearFormButton
-                      disabled={isPending || mutation.isPending}
-                      onClear={clearForm}
-                    />
-                    {/* Submitting belongs to the last step. */}
-                    {isLastStep ? (
-                      <Button
-                        disabled={isPending}
-                        isLoading={mutation.isPending}
-                      >
-                        Submit Form
-                      </Button>
-                    ) : null}
-                  </>
-                )}
-              </div>
+          <PageHeader>
+            <div className="flex items-center gap-2 sm:gap-6">
+              <ThemeToggle />
+              {isClosed || submitted || !data ? null : (
+                // On a phone the same two buttons are below the questions.
+                <div className="hidden items-center gap-6 sm:flex">
+                  <ClearFormButton
+                    disabled={mutation.isPending}
+                    onClear={clearForm}
+                  />
+                  {/* Submitting belongs to the last step. */}
+                  {isLastStep ? (
+                    <Button isLoading={mutation.isPending}>
+                      {t('form.submit')}
+                    </Button>
+                  ) : null}
+                </div>
+              )}
             </div>
-          </header>
+          </PageHeader>
         )}
-        {isPending ? (
-          <img
-            src={LoadingSvg}
-            alt="Loading Spinner"
-            className={cn('mx-auto h-20', embedded ? 'my-6' : 'mt-24')}
-          />
-        ) : isError ? (
+        {isError || !data ? (
           <div className={embedded ? 'my-6' : 'mt-24'}>
             <Error fullScreen={false} />
           </div>
@@ -524,11 +613,16 @@ export default function GeneratedForm() {
               {redirectUrl ? (
                 <>
                   <p className="max-w-prose break-words text-muted-foreground">
-                    Thank you. Taking you to{' '}
-                    <span className="font-medium text-foreground">
-                      {redirectUrl.host}
-                    </span>
-                    …
+                    {rich('form.redirecting', {
+                      host: (
+                        <span
+                          key="host"
+                          className="font-medium text-foreground"
+                        >
+                          {redirectUrl.host}
+                        </span>
+                      ),
+                    })}
                   </p>
                   <a
                     href={redirectUrl.href}
@@ -536,14 +630,14 @@ export default function GeneratedForm() {
                     rel="noopener noreferrer"
                     className="text-sm font-medium text-primary underline underline-offset-4"
                   >
-                    Continue now
+                    {t('form.continueNow')}
                   </a>
                 </>
               ) : (
                 <>
                   {/* Plain text: React escapes it, so markup stays text. */}
                   <p className="max-w-prose whitespace-pre-line break-words text-muted-foreground">
-                    {data.afterSubmit?.message || DEFAULT_THANK_YOU_MESSAGE}
+                    {data.afterSubmit?.message || t('form.thankYou')}
                   </p>
                   {(data.afterSubmit?.allowAnother ?? true) ? (
                     <Button
@@ -552,7 +646,7 @@ export default function GeneratedForm() {
                       className="h-auto p-0"
                       onClick={submitAnother}
                     >
-                      Submit another response
+                      {t('form.submitAnother')}
                     </Button>
                   ) : null}
                 </>
@@ -571,7 +665,10 @@ export default function GeneratedForm() {
               />
               <h2 className="text-2xl font-medium">{data.name}</h2>
               <p className="max-w-prose whitespace-pre-line break-words text-muted-foreground">
-                {data.closedMessage || DEFAULT_CLOSED_MESSAGE}
+                {/* The owner's own text as it is; the default is translated. */}
+                {data.customClosedMessage !== undefined
+                  ? data.customClosedMessage || t('form.closed')
+                  : data.closedMessage || t('form.closed')}
               </p>
             </section>
           </main>
@@ -610,7 +707,7 @@ export default function GeneratedForm() {
                     className="scroll-mt-20 outline-none"
                   >
                     <span className="block text-sm text-muted-foreground">
-                      Step {position + 1} of {shownSteps.length}
+                      {stepText}
                     </span>
                     {currentStep?.title ? (
                       <span className="block break-words pt-1 text-lg font-medium text-foreground">
@@ -620,11 +717,11 @@ export default function GeneratedForm() {
                   </h2>
                   <div
                     role="progressbar"
-                    aria-label="Progress"
+                    aria-label={t('form.progress')}
                     aria-valuemin={0}
                     aria-valuemax={shownSteps.length}
                     aria-valuenow={position + 1}
-                    aria-valuetext={`Step ${position + 1} of ${shownSteps.length}`}
+                    aria-valuetext={stepText}
                     className="mt-3 h-2 overflow-hidden rounded-full bg-muted"
                   >
                     <div
@@ -658,9 +755,11 @@ export default function GeneratedForm() {
                       role="alert"
                       className="px-1 pt-2 text-sm text-destructive"
                     >
-                      {invalid.message === REQUIRED_MESSAGE
-                        ? 'This question needs an answer before you go on.'
-                        : invalid.message}
+                      {t(
+                        invalid.kind === 'required'
+                          ? 'form.error.requiredHere'
+                          : PROBLEM_MESSAGES[invalid.kind],
+                      )}
                     </p>
                   ) : null}
                 </li>
@@ -676,8 +775,7 @@ export default function GeneratedForm() {
                     />
                   ) : siteKey === null || isConfigError ? (
                     <p role="alert" className="text-sm text-destructive">
-                      The “I am human” check could not be loaded. Please reload
-                      the page.
+                      {t('form.turnstile.notLoaded')}
                     </p>
                   ) : null}
                 </li>
@@ -692,7 +790,7 @@ export default function GeneratedForm() {
                       disabled={mutation.isPending}
                       onClick={goBack}
                     >
-                      Back
+                      {t('form.back')}
                     </Button>
                   ) : null}
                   <ClearFormButton
@@ -704,11 +802,11 @@ export default function GeneratedForm() {
                     into the other mid-click would submit the form. */}
                 {isLastStep ? (
                   <Button key="submit" isLoading={mutation.isPending}>
-                    Submit Form
+                    {t('form.submit')}
                   </Button>
                 ) : (
                   <Button key="next" type="button" onClick={goNext}>
-                    Next
+                    {t('form.next')}
                   </Button>
                 )}
               </li>

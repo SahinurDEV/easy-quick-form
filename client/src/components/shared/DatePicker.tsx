@@ -1,6 +1,5 @@
 import * as React from 'react';
 import { CalendarDaysIcon } from 'lucide-react';
-import { format } from 'date-fns';
 import type { ControllerRenderProps, FieldValues } from 'react-hook-form';
 
 import { cn } from '@/lib/utils';
@@ -11,6 +10,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/Popover';
+import { useFormT } from '@/i18n';
 
 interface Props {
   field?: ControllerRenderProps<FieldValues, string>;
@@ -20,6 +20,7 @@ interface Props {
 export function DatePicker({ field, required = false }: Props) {
   const [localDate, setDate] = React.useState<Date>();
   const date: Date | undefined = field ? (field.value ?? undefined) : localDate;
+  const { t, date: formatDate } = useFormT();
 
   return (
     <Popover>
@@ -31,7 +32,11 @@ export function DatePicker({ field, required = false }: Props) {
             !date && 'text-muted-foreground',
           )}
         >
-          {date ? format(date, 'PPP') : <span>Pick a date</span>}
+          {date ? (
+            formatDate(date, { dateStyle: 'long' })
+          ) : (
+            <span>{t('field.pickDate')}</span>
+          )}
           <CalendarDaysIcon className="ml-auto h-4 w-4" />
         </Button>
       </PopoverTrigger>

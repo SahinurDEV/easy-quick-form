@@ -34,6 +34,7 @@ import type { FormType } from '../types';
 import { Switch } from '../components/ui/Switch';
 import FormPreview from '../components/create-form/FormPreview';
 import TemplatePicker from '../components/create-form/TemplatePicker';
+import { useT } from '../i18n';
 
 interface Props {
   formType?: 'add' | 'edit';
@@ -46,6 +47,7 @@ export default function CreateForm({ formType = 'add', form }: Props) {
   const navigate = useNavigate();
   const isDemo = pathname === '/demo';
   const queryClient = useQueryClient();
+  const { t } = useT();
 
   const [isPreview, setIsPreview] = useState(false);
 
@@ -93,11 +95,13 @@ export default function CreateForm({ formType = 'add', form }: Props) {
       setFormName('');
       removeAllFormElements();
       toast.success(
-        `Form ${formType === 'add' ? 'created' : 'updated'} successfully`,
+        t(formType === 'add' ? 'builder.created' : 'builder.updated'),
       );
     },
     onError: () =>
-      toast.error(`Error ${formType === 'add' ? 'creating' : 'updating'} form`),
+      toast.error(
+        t(formType === 'add' ? 'builder.createError' : 'builder.updateError'),
+      ),
   });
 
   return (
@@ -114,10 +118,10 @@ export default function CreateForm({ formType = 'add', form }: Props) {
       onDragEnd={({ over, active }) => {
         setActiveButton(null);
         if (!over) return;
-        addFormElement(
-          active.data.current?.element.text as string,
-          active.id as string,
-        );
+        // The first label of a new element is its name, in the language of
+        // the interface: it is the owner's text from then on.
+        const element = active.data.current?.element as FormElementButtonProps;
+        addFormElement(element.label ?? element.text, active.id as string);
         setIsDropped(true);
       }}
     >
@@ -128,7 +132,7 @@ export default function CreateForm({ formType = 'add', form }: Props) {
           onSubmit={e => {
             e.preventDefault();
             if (formElements.length === 0) {
-              toast.error('Form is empty!');
+              toast.error(t('builder.empty'));
               return;
             }
             mutate();
@@ -136,10 +140,10 @@ export default function CreateForm({ formType = 'add', form }: Props) {
         >
           <section className="mb-3 flex items-center justify-between">
             <div className="flex items-center gap-3 whitespace-nowrap">
-              <label className="font-medium">Form Name:</label>
+              <label className="font-medium">{t('builder.formName')}</label>
               <Input
                 required
-                placeholder="Enter form name"
+                placeholder={t('builder.formNamePlaceholder')}
                 value={formName}
                 onChange={e => setFormName(e.target.value)}
               />
@@ -159,7 +163,7 @@ export default function CreateForm({ formType = 'add', form }: Props) {
                 }`}
               >
                 <HammerIcon className="h-5 w-5" />
-                <span>Builder</span>
+                <span>{t('builder.builder')}</span>
               </div>
               <Switch
                 className="data-[state=unchecked]:bg-primary"
@@ -172,7 +176,7 @@ export default function CreateForm({ formType = 'add', form }: Props) {
                 }`}
               >
                 <EyeIcon className="h-5 w-5" />
-                <span>Preview</span>
+                <span>{t('builder.preview')}</span>
               </div>
             </div>
           </section>
@@ -189,30 +193,30 @@ export default function CreateForm({ formType = 'add', form }: Props) {
             {isDemo && <DemoInfoCard />}
             {form ? (
               <Button onClick={() => navigate('/my-forms')} variant="outline">
-                Cancel
+                {t('common.cancel')}
               </Button>
             ) : null}
             {formElements.length !== 0 ? (
               <AlertDialog>
                 <AlertDialogTrigger asChild>
                   <Button type="button" variant="destructive">
-                    Clear Form
+                    {t('builder.clear')}
                   </Button>
                 </AlertDialogTrigger>
                 <AlertDialogContent>
                   <AlertDialogHeader>
-                    <AlertDialogTitle>Clear Form?</AlertDialogTitle>
+                    <AlertDialogTitle>
+                      {t('builder.clearTitle')}
+                    </AlertDialogTitle>
                     <AlertDialogDescription>
-                      Are you sure you want to clear the form? This action is
-                      irreversible and will permanently remove all the progress
-                      in the current form.
+                      {t('builder.clearDescription')}
                     </AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter className="sm:space-x-4">
                     <AlertDialogAction onClick={removeAllFormElements}>
-                      Yes, clear form
+                      {t('builder.clearConfirm')}
                     </AlertDialogAction>
-                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
                   </AlertDialogFooter>
                 </AlertDialogContent>
               </AlertDialog>
@@ -223,7 +227,7 @@ export default function CreateForm({ formType = 'add', form }: Props) {
               className={isDemo ? 'gap-2.5' : ''}
             >
               {isDemo && <LockIcon className="h-[18px] w-[18px]" />}
-              <span>{form ? 'Update Form' : 'Save Form'}</span>
+              <span>{t(form ? 'builder.update' : 'builder.save')}</span>
             </Button>
           </section>
         </form>

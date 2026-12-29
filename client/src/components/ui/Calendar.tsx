@@ -12,6 +12,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/Select';
+import { useFormT } from '@/i18n';
 
 export type CalendarProps = React.ComponentProps<typeof DayPicker>;
 
@@ -21,9 +22,28 @@ function Calendar({
   showOutsideDays = true,
   ...props
 }: CalendarProps) {
+  const { t, locale, number, date } = useFormT();
+
   return (
     <DayPicker
       showOutsideDays={showOutsideDays}
+      // Month and weekday names and the digits follow the language in use,
+      // through the browser's own data: no locale files are bundled.
+      formatters={{
+        formatCaption: month => date(month, { month: 'long', year: 'numeric' }),
+        formatMonthCaption: month => date(month, { month: 'long' }),
+        formatYearCaption: year =>
+          number(year.getFullYear(), { useGrouping: false }),
+        formatWeekdayName: day => date(day, { weekday: 'short' }),
+        formatDay: day => number(day.getDate()),
+      }}
+      labels={{
+        labelPrevious: () => t('calendar.previousMonth'),
+        labelNext: () => t('calendar.nextMonth'),
+        labelMonthDropdown: () => t('calendar.month'),
+        labelYearDropdown: () => t('calendar.year'),
+      }}
+      lang={locale}
       className={cn('p-3', className)}
       classNames={{
         months: 'flex flex-col sm:flex-row space-y-4 sm:space-x-4 sm:space-y-0',

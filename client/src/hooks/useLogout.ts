@@ -3,11 +3,13 @@ import { initialAuthState, useAuth } from '../contexts/AuthContext';
 import axios from '../lib/axios';
 import { useNavigate } from 'react-router-dom';
 import { useCookies } from 'react-cookie';
+import { useT } from '../i18n';
 
 export default function useLogout() {
   const { setAuth } = useAuth();
   const navigate = useNavigate();
   const removeCookie = useCookies(['userDetails'])[2];
+  const { t } = useT();
 
   const logout = async () => {
     try {
@@ -16,10 +18,10 @@ export default function useLogout() {
       });
       setAuth(initialAuthState);
       removeCookie('userDetails');
-      toast.success('Logged out successfully');
+      toast.success(t('logout.done'));
       navigate('/login');
     } catch {
-      toast.error('Something went wrong!');
+      toast.error(t('common.error'));
     }
   };
 

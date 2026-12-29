@@ -93,12 +93,18 @@ describe('checkFile', () => {
       'noextension',
       '.png',
     ])
-      expect(checkFile({ name, size: 10 }, settings)).toMatch(/not an allowed/);
+      expect(checkFile({ name, size: 10 }, settings)?.key).toBe(
+        'upload.notAllowed',
+      );
 
-    expect(checkFile({ name: 'a.png', size: 0 }, settings)).toMatch(/empty/);
-    expect(checkFile({ name: 'a.png', size: 2 * MB + 1 }, settings)).toMatch(
-      /larger than 2 MB/,
-    );
+    expect(checkFile({ name: 'a.png', size: 0 }, settings)).toEqual({
+      key: 'upload.empty',
+      params: { name: 'a.png' },
+    });
+    expect(checkFile({ name: 'a.png', size: 2 * MB + 1 }, settings)).toEqual({
+      key: 'upload.tooLarge',
+      params: { name: 'a.png', size: 2 },
+    });
   });
 });
 

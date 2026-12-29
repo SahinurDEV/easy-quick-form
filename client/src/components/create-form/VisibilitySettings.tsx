@@ -32,15 +32,31 @@ import {
   SelectTrigger,
   SelectValue,
 } from '../ui/Select';
+import { useT, type AppKey } from '../../i18n';
 
-const PROBLEMS: Record<VisibilityProblem, string> = {
-  'source-missing': 'The question this condition reads was deleted.',
-  'source-later':
-    'The question this condition reads now comes after this one. Move it back above, or pick another question.',
-  'source-type':
-    'The question this condition reads changed and can’t be used like this any more.',
-  'option-missing': 'The option this condition names was deleted.',
-  incomplete: 'Finish this condition: it has nothing to compare with yet.',
+const PROBLEMS: Record<VisibilityProblem, AppKey> = {
+  'source-missing': 'visibility.problem.source-missing',
+  'source-later': 'visibility.problem.source-later',
+  'source-type': 'visibility.problem.source-type',
+  'option-missing': 'visibility.problem.option-missing',
+  incomplete: 'visibility.problem.incomplete',
+};
+
+// The shared rules name their comparisons in English; symbols (=, <, ≥) are
+// the same in every language and have no entry here.
+const OPERATOR_LABELS: Partial<Record<string, AppKey>> = {
+  is: 'visibility.op.is',
+  is_not: 'visibility.op.is_not',
+  is_any_of: 'visibility.op.is_any_of',
+  includes: 'visibility.op.includes',
+  is_checked: 'visibility.op.is_checked',
+  is_not_checked: 'visibility.op.is_not_checked',
+  is_empty: 'visibility.op.is_empty',
+  is_not_empty: 'visibility.op.is_not_empty',
+  equals: 'visibility.op.equals',
+  contains: 'visibility.op.contains',
+  before: 'visibility.op.before',
+  after: 'visibility.op.after',
 };
 
 const operatorsOf = (source: FormElementsType | undefined) => {
@@ -61,6 +77,7 @@ export default function VisibilitySettings({ formElement }: Props) {
   const { id, type, visibility } = formElement;
   const formElements = useFormPlaygroundStore(state => state.formElements);
   const setVisibility = useFormPlaygroundStore(state => state.setVisibility);
+  const { t, number } = useT();
 
   // A page break is not shown or hidden: it only separates steps.
   if (type === PAGE_BREAK_ELEMENT_TYPE) return null;
@@ -92,7 +109,7 @@ export default function VisibilitySettings({ formElement }: Props) {
           }
         >
           <EyeIcon className="h-4 w-4" />
-          <span>Add a condition to show this</span>
+          <span>{t('visibility.add')}</span>
         </Button>
       </div>
     );
@@ -117,7 +134,7 @@ export default function VisibilitySettings({ formElement }: Props) {
         i === position ? { ...condition, ...changes } : condition,
       ),
     });
-  const subject = LAYOUT_ELEMENT_TYPES.includes(type) ? 'element' : 'question';
+  const isLayout = LAYOUT_ELEMENT_TYPES.includes(type);
 
   return (
     <fieldset
@@ -125,10 +142,16 @@ export default function VisibilitySettings({ formElement }: Props) {
         isBroken ? 'border-destructive' : 'border-border'
       }`}
     >
-      <legend className="sr-only">Conditional logic</legend>
+      <legend className="sr-only">{t('visibility.legend')}</legend>
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <EyeIcon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-        <span className="font-medium">Show this {subject} when</span>
+        <span className="font-medium">
+          {t(
+            isLayout
+              ? 'visibility.showElementWhen'
+              : 'visibility.showQuestionWhen',
+          )}
+        </span>
         {rule.conditions.length > 1 ? (
           <>
             <Select
@@ -141,17 +164,17 @@ export default function VisibilitySettings({ formElement }: Props) {
               }
             >
               <SelectTrigger
-                aria-label="How the conditions are combined"
-                className="h-8 w-20"
+                aria-label={t('visibility.matchLabel')}
+                className="h-8 w-auto min-w-[5rem] gap-1"
               >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">all</SelectItem>
-                <SelectItem value="any">any</SelectItem>
+                <SelectItem value="all">{t('visibility.matchAll')}</SelectItem>
+                <SelectItem value="any">{t('visibility.matchAny')}</SelectItem>
               </SelectContent>
             </Select>
-            <span>of these are true</span>
+            <span>{t('visibility.ofTheseAreTrue')}</span>
           </>
         ) : null}
       </div>
@@ -166,7 +189,7 @@ export default function VisibilitySettings({ formElement }: Props) {
             item => item.operator === condition.operator,
           );
           const problem = problems[position] ?? null;
-          const name = `Condition ${position + 1}`;
+          const name = t('visibility.condition', { number: position + 1 });
 
           return (
             <li key={position} className="space-y-1.5">
@@ -191,15 +214,18 @@ export default function VisibilitySettings({ formElement }: Props) {
                   }}
                 >
                   <SelectTrigger
-                    aria-label={`${name}: question`}
+                    aria-label={t('visibility.ariaQuestion', {
+                      condition: name,
+                    })}
                     className="h-8 w-52 max-w-full [&>span]:truncate"
                   >
-                    <SelectValue placeholder="Pick a question" />
+                    <SelectValue placeholder={t('visibility.pickQuestion')} />
                   </SelectTrigger>
                   <SelectContent className="max-w-[min(24rem,90vw)]">
                     {sources.map(({ element, position: place }) => (
                       <SelectItem value={element.id} key={element.id}>
-                        {place + 1}. {labelText(element.label) || element.type}
+                        {number(place + 1)}.{' '}
+                        {labelText(element.label) || element.type}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -227,15 +253,19 @@ export default function VisibilitySettings({ formElement }: Props) {
                     }
                   >
                     <SelectTrigger
-                      aria-label={`${name}: comparison`}
-                      className="h-8 w-36"
+                      aria-label={t('visibility.ariaComparison', {
+                        condition: name,
+                      })}
+                      className="h-8 w-auto min-w-[9rem] max-w-full gap-1"
                     >
-                      <SelectValue placeholder="Pick one" />
+                      <SelectValue placeholder={t('visibility.pickOne')} />
                     </SelectTrigger>
                     <SelectContent>
                       {operators.map(item => (
                         <SelectItem value={item.operator} key={item.operator}>
-                          {item.label}
+                          {OPERATOR_LABELS[item.operator]
+                            ? t(OPERATOR_LABELS[item.operator]!)
+                            : item.label}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -254,10 +284,12 @@ export default function VisibilitySettings({ formElement }: Props) {
                     onValueChange={value => update(position, { value })}
                   >
                     <SelectTrigger
-                      aria-label={`${name}: option`}
+                      aria-label={t('visibility.ariaOption', {
+                        condition: name,
+                      })}
                       className="h-8 w-44 max-w-full [&>span]:truncate"
                     >
-                      <SelectValue placeholder="Pick an option" />
+                      <SelectValue placeholder={t('visibility.pickOption')} />
                     </SelectTrigger>
                     <SelectContent className="max-w-[min(24rem,90vw)]">
                       {source.options?.map(option => (
@@ -270,8 +302,8 @@ export default function VisibilitySettings({ formElement }: Props) {
                 ) : operator.value === 'number' ? (
                   <Input
                     type="number"
-                    aria-label={`${name}: number`}
-                    placeholder="Number"
+                    aria-label={t('visibility.ariaNumber', { condition: name })}
+                    placeholder={t('visibility.number')}
                     className="h-8 w-28"
                     value={
                       typeof condition.value === 'number' ? condition.value : ''
@@ -288,8 +320,8 @@ export default function VisibilitySettings({ formElement }: Props) {
                   />
                 ) : operator.value === 'text' ? (
                   <Input
-                    aria-label={`${name}: text`}
-                    placeholder="Text"
+                    aria-label={t('visibility.ariaText', { condition: name })}
+                    placeholder={t('visibility.text')}
                     className="h-8 w-44 max-w-full"
                     maxLength={VISIBILITY_VALUE_MAX_LENGTH}
                     value={
@@ -300,7 +332,7 @@ export default function VisibilitySettings({ formElement }: Props) {
                 ) : operator.value === 'date' ? (
                   <Input
                     type="date"
-                    aria-label={`${name}: date`}
+                    aria-label={t('visibility.ariaDate', { condition: name })}
                     className="h-8 w-40 dark:[color-scheme:dark]"
                     value={
                       typeof condition.value === 'string' ? condition.value : ''
@@ -309,13 +341,15 @@ export default function VisibilitySettings({ formElement }: Props) {
                   />
                 ) : null}
 
-                <Tooltip asChild title="Remove condition">
+                <Tooltip asChild title={t('visibility.remove')}>
                   <Button
                     type="button"
                     size="icon"
                     variant="ghost"
                     className="ml-auto h-8 w-8 shrink-0 rounded-full"
-                    aria-label={`Remove condition ${position + 1}`}
+                    aria-label={t('visibility.removeNumbered', {
+                      number: position + 1,
+                    })}
                     onClick={() =>
                       setVisibility(id, {
                         ...rule,
@@ -382,7 +416,7 @@ export default function VisibilitySettings({ formElement }: Props) {
                     className="mt-px h-3.5 w-3.5 shrink-0"
                     aria-hidden="true"
                   />
-                  <span>{PROBLEMS[problem]}</span>
+                  <span>{t(PROBLEMS[problem])}</span>
                 </p>
               ) : null}
             </li>
@@ -392,8 +426,7 @@ export default function VisibilitySettings({ formElement }: Props) {
 
       {isOff ? (
         <p role="status" className="text-xs text-muted-foreground">
-          This rule is not applied: the {subject} is always shown until every
-          condition is complete.
+          {t(isLayout ? 'visibility.offElement' : 'visibility.offQuestion')}
         </p>
       ) : null}
 
@@ -412,7 +445,7 @@ export default function VisibilitySettings({ formElement }: Props) {
           }
         >
           <PlusIcon className="h-4 w-4" />
-          <span>Add condition</span>
+          <span>{t('visibility.addMore')}</span>
         </Button>
       ) : null}
     </fieldset>

@@ -31,11 +31,7 @@ import BubbleMenuEditor from '../shared/BubbleMenuEditor';
 import { downloadCsv, responsesToCsv } from './responsesToCsv';
 import ResponseSummary from './ResponseSummary';
 import ResponsesTable from './ResponsesTable';
-import { format } from 'date-fns';
-import dayjs from 'dayjs';
-import relativeTime from 'dayjs/plugin/relativeTime';
-
-dayjs.extend(relativeTime);
+import { LIST_NUMBERS, useT, type AppKey } from '../../i18n';
 
 type FormResponseType = {
   createdAt: string;
@@ -51,10 +47,10 @@ type FormResponseType = {
 };
 
 const VIEWS = [
-  { id: 'responses', label: 'One by one' },
-  { id: 'summary', label: 'Summary' },
-  { id: 'table', label: 'Table' },
-] as const;
+  { id: 'responses', label: 'responses.viewOne' },
+  { id: 'summary', label: 'responses.viewSummary' },
+  { id: 'table', label: 'responses.viewTable' },
+] as const satisfies readonly { id: string; label: AppKey }[];
 type View = (typeof VIEWS)[number]['id'];
 
 interface ViewTabsProps {
@@ -63,6 +59,7 @@ interface ViewTabsProps {
 }
 
 function ViewTabs({ view, onChange }: ViewTabsProps) {
+  const { t } = useT();
   // Arrow keys move between the tabs, as in any tab list.
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     const step =
@@ -80,7 +77,7 @@ function ViewTabs({ view, onChange }: ViewTabsProps) {
   return (
     <div
       role="tablist"
-      aria-label="How to show the responses"
+      aria-label={t('responses.views')}
       className="inline-flex w-fit rounded-md bg-muted p-1"
       onKeyDown={onKeyDown}
     >
@@ -101,7 +98,7 @@ function ViewTabs({ view, onChange }: ViewTabsProps) {
           }
           onClick={() => onChange(id)}
         >
-          {label}
+          {t(label)}
         </button>
       ))}
     </div>
@@ -120,6 +117,7 @@ export default function ResponsesDialog({
   closeHandler,
 }: Props) {
   const axiosPrivate = useAxiosPrivate();
+  const { t, locale, date, relativeTime } = useT();
 
   const { data, isPending, isError } = useQuery<FormResponseType[]>({
     queryKey: ['forms', formId, 'responses'],
@@ -145,7 +143,7 @@ export default function ResponsesDialog({
       );
       saveBlob(res.data, file.name);
     } catch {
-      toast.error(`Could not download "${file.name}"`);
+      toast.error(t('responses.downloadError', { name: file.name }));
     }
   };
 
@@ -164,7 +162,7 @@ export default function ResponsesDialog({
         {isPending ? (
           <img
             src={LoadingSvg}
-            alt="Loading Spinner"
+            alt={t('common.loading')}
             className="mx-auto my-8 h-20"
           />
         ) : isError ? (
@@ -173,16 +171,18 @@ export default function ResponsesDialog({
           </div>
         ) : data.length === 0 ? (
           <DialogHeader className="space-y-3">
-            <DialogTitle>{data.length} Responses</DialogTitle>
-            <DialogDescription>
-              No responses received till now
-            </DialogDescription>
+            <DialogTitle>
+              {t('responses.count', { count: data.length })}
+            </DialogTitle>
+            <DialogDescription>{t('responses.none')}</DialogDescription>
           </DialogHeader>
         ) : (
           <>
             <DialogHeader className="space-y-4">
               <div className="flex items-center justify-between pr-6">
-                <DialogTitle>{data.length} Responses</DialogTitle>
+                <DialogTitle>
+                  {t('responses.count', { count: data.length })}
+                </DialogTitle>
                 <Button
                   type="button"
                   variant="outline"
@@ -190,7 +190,7 @@ export default function ResponsesDialog({
                   onClick={handleDownloadCsv}
                 >
                   <DownloadIcon className="mr-2 h-4 w-4" />
-                  Download CSV
+                  {t('responses.downloadCsv')}
                 </Button>
               </div>
               <ViewTabs view={view} onChange={setView} />
@@ -211,7 +211,7 @@ export default function ResponsesDialog({
                     }}
                     disabled={responseNum === 1}
                   >
-                    <span className="sr-only">Go to previous page</span>
+                    <span className="sr-only">{t('responses.previous')}</span>
                     <ChevronLeftIcon className="h-4 w-4" />
                   </Button>
                   <Input
@@ -227,7 +227,10 @@ export default function ResponsesDialog({
                     }}
                     onFocus={e => e.target.select()}
                   />
-                  <span>of {data.length}</span>
+                  {/* Next to a number field, which only shows 0-9: same digits. */}
+                  <span>
+                    {t('responses.ofTotal', { total: String(data.length) })}
+                  </span>
                   <Button
                     variant="ghost"
                     className="h-8 w-8 rounded-full p-0"
@@ -236,12 +239,12 @@ export default function ResponsesDialog({
                     }}
                     disabled={responseNum === data.length}
                   >
-                    <span className="sr-only">Go to next page</span>
+                    <span className="sr-only">{t('responses.next')}</span>
                     <ChevronRightIcon className="h-4 w-4" />
                   </Button>
                 </div>
                 <span className="text-sm font-medium">
-                  {dayjs(data[responseNum - 1].createdAt).fromNow()}
+                  {relativeTime(data[responseNum - 1].createdAt)}
                 </span>
               </div>
             </DialogHeader>
@@ -269,7 +272,10 @@ export default function ResponsesDialog({
               hidden={view !== 'responses'}
               className={view === 'responses' ? 'mt-6 h-96' : 'hidden'}
             >
-              <ol className="mx-6 mb-2 list-decimal space-y-4">
+              <ol
+                className="mx-6 mb-2 list-decimal space-y-4"
+                style={{ listStyleType: LIST_NUMBERS[locale] }}
+              >
                 {data[responseNum - 1].response.map(
                   ({ answer, _id, elementType, question }) =>
                     answer !== undefined &&
@@ -292,15 +298,14 @@ export default function ResponsesDialog({
                               </ul>
                             )
                           ) : elementType === 'date' ? (
-                            format(new Date(answer), 'PPP')
+                            date(answer, { dateStyle: 'long' })
                           ) : elementType === 'date-range' ? (
                             answer.to ? (
                               <p>
-                                {format(new Date(answer.from), 'LLL dd, y')} -{' '}
-                                {format(new Date(answer.to), 'LLL dd, y')}
+                                {date(answer.from)} - {date(answer.to)}
                               </p>
                             ) : (
-                              format(new Date(answer.from), 'LLL dd, y')
+                              date(answer.from)
                             )
                           ) : elementType === 'file-upload' ? (
                             !Array.isArray(answer) ||
@@ -320,14 +325,19 @@ export default function ResponsesDialog({
                                         {file.name}
                                       </span>
                                       <span className="shrink-0 text-xs text-muted-foreground">
-                                        {formatFileSize(file.size)}
+                                        {formatFileSize(file.size, locale)}
                                       </span>
                                       <Button
                                         type="button"
                                         variant="ghost"
                                         size="sm"
                                         className="h-7 shrink-0 gap-1.5 px-2"
-                                        aria-label={`Download ${file.name}`}
+                                        aria-label={t(
+                                          'responses.downloadFile',
+                                          {
+                                            name: file.name,
+                                          },
+                                        )}
                                         onClick={() =>
                                           handleDownloadFile(
                                             data[responseNum - 1]._id,
@@ -336,7 +346,7 @@ export default function ResponsesDialog({
                                         }
                                       >
                                         <DownloadIcon className="h-4 w-4" />
-                                        Download
+                                        {t('responses.download')}
                                       </Button>
                                     </li>
                                   ))}
@@ -347,9 +357,9 @@ export default function ResponsesDialog({
                           ) : elementType === 'switch' ||
                             elementType === 'checkbox' ? (
                             answer ? (
-                              'Yes'
+                              t('common.yes')
                             ) : (
-                              'No'
+                              t('common.no')
                             )
                           ) : (
                             answer

@@ -69,10 +69,20 @@ const formatScalar = (value: unknown): string => {
 
 type DateFormatter = (value: unknown) => string;
 
+/** The words for a ticked and an unticked box. */
+export interface AnswerTexts {
+  yes: string;
+  no: string;
+}
+
+// A CSV file is data for other programs: it is the same in every language.
+const CSV_TEXTS: AnswerTexts = { yes: 'Yes', no: 'No' };
+
 // Mirrors how ResponsesDialog renders each answer type.
 const formatAnswer = (
   entry: ResponseEntry,
   formatDateValue: DateFormatter,
+  texts: AnswerTexts,
 ): string => {
   const { elementType, answer } = entry;
   if (answer === null || answer === undefined) return '';
@@ -91,7 +101,7 @@ const formatAnswer = (
   if (elementType === 'date') return formatDateValue(answer);
   if (elementType === 'rich-text' && typeof answer === 'string')
     return richTextToText(answer);
-  if (typeof answer === 'boolean') return answer ? 'Yes' : 'No';
+  if (typeof answer === 'boolean') return answer ? texts.yes : texts.no;
   // Attached files: their names. The files themselves stay on the server.
   if (elementType === 'file-upload' && Array.isArray(answer))
     return answer
@@ -133,7 +143,9 @@ export interface ResponseTable {
 /**
  * Lays responses out as a table: one column per form element (in the order
  * questions first appear) and one row per response, every answer as text.
- * `formatDate` changes how date answers are written (ISO by default).
+ * `formatDate` changes how date answers are written (ISO by default), and
+ * `texts` the words for a ticked box (English by default): the table on
+ * screen passes those of the interface language.
  *
  * A response need not hold every question: questions hidden by conditional
  * logic are not part of it, and its row has an empty cell there. Answers are
@@ -144,6 +156,7 @@ export interface ResponseTable {
 export function responsesToTable(
   responses: FormResponse[],
   formatDate: DateFormatter = formatDateValue,
+  texts: AnswerTexts = CSV_TEXTS,
 ): ResponseTable {
   const columns: Column[] = [];
   const columnsByKey = new Map<string, Column[]>();
@@ -194,7 +207,7 @@ export function responsesToTable(
         columnsByElement.set(elementKey, column);
         elementOfColumn.set(column, elementKey);
       }
-      cells.set(column.id, formatAnswer(entry, formatDate));
+      cells.set(column.id, formatAnswer(entry, formatDate, texts));
     }
 
     rows.push({

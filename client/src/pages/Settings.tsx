@@ -16,47 +16,47 @@ import { useMutation } from '@tanstack/react-query';
 import useAxiosPrivate from '../hooks/useAxiosPrivate';
 import useLogout from '../hooks/useLogout';
 import { toast } from 'react-hot-toast';
+import { useT } from '../i18n';
 
 export default function Settings() {
   const axiosPrivate = useAxiosPrivate();
   const logout = useLogout();
 
-  useTitle('Settings | Easy Quick Form');
+  const { t } = useT();
+  useTitle(`${t('settings.title')} | Easy Quick Form`);
 
   const { mutate, isPending } = useMutation({
     mutationFn: () => axiosPrivate.delete('/user/delete-account'),
-    onSuccess: () => toast.success('Account deleted successfully'),
-    onError: () => toast.error('Error deleting account'),
+    onSuccess: () => toast.success(t('settings.accountDeleted')),
+    onError: () => toast.error(t('settings.accountDeleteError')),
   });
 
   return (
     <div className="mt-1">
-      <section className="flex items-center justify-between">
+      <section className="flex flex-wrap items-center justify-between gap-2">
         <div className="space-y-0.5">
           <h1 className="text-2xl font-bold tracking-tight">
-            Account Settings
+            {t('settings.heading')}
           </h1>
-          <p className="text-muted-foreground">
-            Manage your profile information
-          </p>
+          <p className="text-muted-foreground">{t('settings.subheading')}</p>
         </div>
         <AlertDialog>
           <AlertDialogTrigger asChild>
             <Button
               variant="ghost"
-              className="gap-2 text-destructive hover:bg-destructive/10 hover:text-destructive"
+              className="gap-2 whitespace-nowrap text-destructive hover:bg-destructive/10 hover:text-destructive"
             >
               <Trash2Icon className="h-5 w-5" />
-              <span>Delete Account</span>
+              <span>{t('settings.deleteAccount')}</span>
             </Button>
           </AlertDialogTrigger>
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>Delete Account?</AlertDialogTitle>
+              <AlertDialogTitle>
+                {t('settings.deleteAccountTitle')}
+              </AlertDialogTitle>
               <AlertDialogDescription>
-                Are you certain you want to delete your account? This action is
-                irreversible and will result in the permanent loss of your
-                account, including all data associated with it.
+                {t('settings.deleteAccountDescription')}
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter className="sm:space-x-4">
@@ -68,9 +68,11 @@ export default function Settings() {
                   logout();
                 }}
               >
-                Yes, Delete
+                {t('settings.deleteAccountConfirm')}
               </Button>
-              <AlertDialogCancel disabled={isPending}>Cancel</AlertDialogCancel>
+              <AlertDialogCancel disabled={isPending}>
+                {t('common.cancel')}
+              </AlertDialogCancel>
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>

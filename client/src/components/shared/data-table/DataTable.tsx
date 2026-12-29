@@ -1,3 +1,4 @@
+import { useT } from '@/i18n';
 import { useEffect, useState } from 'react';
 import {
   ColumnDef,
@@ -53,6 +54,7 @@ export function DataTable<TData extends { _id: string }, TValue>({
   isFetching = false,
   clickHandler = () => {},
 }: DataTableProps<TData, TValue>) {
+  const { t } = useT();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const sort = searchParams.get('sort');
@@ -107,7 +109,11 @@ export function DataTable<TData extends { _id: string }, TValue>({
     <div className="space-y-4">
       <div className="mt-2 flex items-center">
         <div className="flex flex-1 items-center gap-4">
-          <SearchInput placeholder="Filter data..." className="w-72" debounce />
+          <SearchInput
+            placeholder={t('table.filter')}
+            className="w-72"
+            debounce
+          />
         </div>
         <div className="flex gap-4">
           {table.getIsSomePageRowsSelected() ||
@@ -120,15 +126,16 @@ export function DataTable<TData extends { _id: string }, TValue>({
                   className="flex items-center gap-2 hover:bg-destructive/5"
                 >
                   <Trash2Icon className="h-4 w-4" />
-                  <span>Delete</span>
+                  <span>{t('common.delete')}</span>
                 </Button>
               </AlertDialogTrigger>
               <AlertDialogContent>
                 <AlertDialogHeader>
-                  <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                  <AlertDialogTitle>
+                    {t('common.confirmTitle')}
+                  </AlertDialogTitle>
                   <AlertDialogDescription>
-                    This action cannot be undone. This will permanently delete
-                    your data and remove your data from our servers.
+                    {t('common.confirmDeleteDescription')}
                   </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter className="sm:space-x-4">
@@ -146,10 +153,10 @@ export function DataTable<TData extends { _id: string }, TValue>({
                         table.setPageIndex(pagination.pageIndex - 1);
                     }}
                   >
-                    Yes, delete data
+                    {t('table.confirmDelete')}
                   </Button>
                   <AlertDialogCancel disabled={bulkDeleteIsLoading}>
-                    Cancel
+                    {t('common.cancel')}
                   </AlertDialogCancel>
                 </AlertDialogFooter>
               </AlertDialogContent>
@@ -203,7 +210,7 @@ export function DataTable<TData extends { _id: string }, TValue>({
                   colSpan={columns.length}
                   className="h-24 text-center"
                 >
-                  No results.
+                  {t('table.noResults')}
                 </TableCell>
               </TableRow>
             )}

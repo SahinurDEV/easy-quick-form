@@ -8,8 +8,6 @@ import {
 import { Link, useSearchParams } from 'react-router-dom';
 import { ColumnDef } from '@tanstack/react-table';
 import toast from 'react-hot-toast';
-import dayjs from 'dayjs';
-import relativeTime from 'dayjs/plugin/relativeTime';
 
 import { DataTable } from '../components/shared/data-table/DataTable';
 import useTitle from '../hooks/useTitle';
@@ -22,15 +20,15 @@ import { Switch } from '../components/ui/Switch';
 import DataTableRowActions from '../components/my-forms/DataTableRowActions';
 import Error from './Error';
 import DataTableShimmer from '../components/shared/data-table/DataTableShimmer';
-
-dayjs.extend(relativeTime);
+import { useT } from '../i18n';
 
 interface FormsResponseType extends PaginatedResponseType {
   forms: FormType[];
 }
 
 export default function MyForms() {
-  useTitle('My Forms | Easy Quick Form');
+  const { t, number, date, relativeTime } = useT();
+  useTitle(`${t('myForms.title')} | Easy Quick Form`);
   const [searchParams] = useSearchParams();
   const axiosPrivate = useAxiosPrivate();
   const queryClient = useQueryClient();
@@ -63,9 +61,9 @@ export default function MyForms() {
       queryClient.invalidateQueries({
         queryKey: ['forms'],
       });
-      toast.success('Form updated successfully');
+      toast.success(t('myForms.updatedToast'));
     },
-    onError: () => toast.error('Error updating form'),
+    onError: () => toast.error(t('myForms.updateError')),
   });
 
   const bulkDeleteMutation = useMutation({
@@ -77,9 +75,9 @@ export default function MyForms() {
       queryClient.invalidateQueries({
         queryKey: ['forms'],
       });
-      toast.success('Forms deleted successfully');
+      toast.success(t('myForms.deletedManyToast'));
     },
-    onError: () => toast.error('Error deleting forms'),
+    onError: () => toast.error(t('myForms.deleteManyError')),
   });
 
   const columns: ColumnDef<FormType>[] = useMemo(
@@ -90,14 +88,14 @@ export default function MyForms() {
           <Checkbox
             checked={table.getIsAllPageRowsSelected()}
             onCheckedChange={value => table.toggleAllPageRowsSelected(!!value)}
-            aria-label="Select all"
+            aria-label={t('myForms.selectAll')}
           />
         ),
         cell: ({ row }) => (
           <Checkbox
             checked={row.getIsSelected()}
             onCheckedChange={value => row.toggleSelected(!!value)}
-            aria-label="Select row"
+            aria-label={t('myForms.selectRow')}
             onClick={e => e.stopPropagation()}
           />
         ),
@@ -107,7 +105,7 @@ export default function MyForms() {
       {
         accessorKey: 'isActive',
         header: ({ column }) => (
-          <DataTableColumnHeader column={column} title="Status" />
+          <DataTableColumnHeader column={column} title={t('myForms.status')} />
         ),
         cell: ({ row }) => (
           <Switch
@@ -125,40 +123,49 @@ export default function MyForms() {
       {
         accessorKey: 'name',
         header: ({ column }) => (
-          <DataTableColumnHeader column={column} title="Form Name" />
+          <DataTableColumnHeader column={column} title={t('myForms.name')} />
         ),
       },
       {
         accessorKey: 'responseCount',
         header: ({ column }) => (
-          <DataTableColumnHeader column={column} title="Responses" />
+          <DataTableColumnHeader
+            column={column}
+            title={t('myForms.responses')}
+          />
         ),
-        cell: ({ row }) => <span>{row.original.responseCount}</span>,
+        cell: ({ row }) => (
+          <span>{number(row.original.responseCount ?? 0)}</span>
+        ),
       },
       {
         accessorKey: 'createdAt',
         header: ({ column }) => (
-          <DataTableColumnHeader column={column} title="Created Date" />
+          <DataTableColumnHeader column={column} title={t('myForms.created')} />
         ),
-        cell: ({ row }) => (
-          <span>{dayjs(row.original.createdAt).format('MMM D, YYYY')}</span>
-        ),
+        cell: ({ row }) => <span>{date(row.original.createdAt)}</span>,
       },
       {
         accessorKey: 'updatedAt',
         header: ({ column }) => (
-          <DataTableColumnHeader column={column} title="Last Updated" />
+          <DataTableColumnHeader column={column} title={t('myForms.updated')} />
         ),
-        cell: ({ row }) => (
-          <span>{dayjs(row.original.updatedAt).fromNow()}</span>
-        ),
+        cell: ({ row }) => <span>{relativeTime(row.original.updatedAt)}</span>,
       },
       {
         id: 'actions',
         cell: ({ row }) => <DataTableRowActions formId={row.original._id} />,
       },
     ],
-    [toggleActive, isTogglePending, toggleVariables],
+    [
+      toggleActive,
+      isTogglePending,
+      toggleVariables,
+      t,
+      number,
+      date,
+      relativeTime,
+    ],
   );
 
   if (isPending) return <DataTableShimmer columns={4} />;
@@ -172,14 +179,12 @@ export default function MyForms() {
   )
     return (
       <div className="flex flex-col items-center gap-4 rounded-md border px-6 py-12 text-center">
-        <h2 className="text-lg font-medium">
-          You don&apos;t have any forms yet
-        </h2>
+        <h2 className="text-lg font-medium">{t('myForms.emptyTitle')}</h2>
         <p className="text-sm text-muted-foreground">
-          Create a form to start collecting responses.
+          {t('myForms.emptyText')}
         </p>
         <Button asChild>
-          <Link to="/">Create your first form</Link>
+          <Link to="/">{t('myForms.emptyAction')}</Link>
         </Button>
       </div>
     );

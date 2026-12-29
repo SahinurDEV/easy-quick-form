@@ -10,10 +10,12 @@ import SignInButtons from '../../components/auth/SignInButtons';
 import { GOOGLE_CLIENT_ID } from '../../utils/constants';
 import { useAuth } from '../../contexts/AuthContext';
 import useTitle from '../../hooks/useTitle';
+import { useT } from '../../i18n';
 
 export default function Login() {
   const { setPersist } = useAuth();
-  useTitle('Sign In | Easy Quick Form');
+  const { t } = useT();
+  useTitle(`${t('login.title')} | Easy Quick Form`);
 
   // Keep users signed in across reloads (refresh-token based).
   useEffect(() => {
@@ -24,19 +26,17 @@ export default function Login() {
   return (
     <Card className="text-center">
       <CardHeader className="space-y-2 pb-4">
-        <CardTitle className="font-cursive text-4xl text-primary">
+        <CardTitle lang="en" className="font-cursive text-4xl text-primary">
           Easy Quick Form
         </CardTitle>
-        <CardDescription>
-          Build drag-and-drop forms and track their responses in minutes.
-        </CardDescription>
+        <CardDescription>{t('login.tagline')}</CardDescription>
       </CardHeader>
       <CardContent className="pb-8">
         {GOOGLE_CLIENT_ID ? (
           <SignInButtons />
         ) : (
           <p className="text-sm text-muted-foreground">
-            Sign-in is not configured: set VITE_GOOGLE_CLIENT_ID.
+            {t('login.notConfigured')}
           </p>
         )}
       </CardContent>
