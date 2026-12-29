@@ -64,8 +64,13 @@ const formatScalar = (value: unknown): string => {
   return String(value);
 };
 
+type DateFormatter = (value: unknown) => string;
+
 // Mirrors how ResponsesDialog renders each answer type.
-const formatAnswer = (entry: ResponseEntry): string => {
+const formatAnswer = (
+  entry: ResponseEntry,
+  formatDateValue: DateFormatter,
+): string => {
   const { elementType, answer } = entry;
   if (answer === null || answer === undefined) return '';
 
@@ -112,22 +117,28 @@ export const escapeCsvField = (value: string): string => {
     : safeValue;
 };
 
-interface Column {
+export interface Column {
   id: string;
   header: string;
 }
 
+export interface ResponseTable {
+  columns: Column[];
+  rows: { submittedAt: string; cells: Map<string, string> }[];
+}
+
 /**
- * Builds an RFC 4180 CSV string from the responses returned by
- * `GET /forms/:id/responses`: one column per form element (in the
- * order questions first appear, with a "Submitted At" column last)
- * and one row per response. Fields containing commas, quotes or
- * newlines are quoted, and embedded quotes are doubled.
+ * Lays responses out as a table: one column per form element (in the order
+ * questions first appear) and one row per response, every answer as text.
+ * `formatDate` changes how date answers are written (ISO by default).
  */
-export function responsesToCsv(responses: FormResponse[]): string {
+export function responsesToTable(
+  responses: FormResponse[],
+  formatDate: DateFormatter = formatDateValue,
+): ResponseTable {
   const columns: Column[] = [];
   const columnsByKey = new Map<string, Column[]>();
-  const rows: { submittedAt: string; cells: Map<string, string> }[] = [];
+  const rows: ResponseTable['rows'] = [];
 
   for (const response of responses ?? []) {
     const cells = new Map<string, string>();
@@ -153,7 +164,7 @@ export function responsesToCsv(responses: FormResponse[]): string {
         columnsForKey.push(column);
         columns.push(column);
       }
-      cells.set(column.id, formatAnswer(entry));
+      cells.set(column.id, formatAnswer(entry, formatDate));
     }
 
     rows.push({
@@ -161,6 +172,19 @@ export function responsesToCsv(responses: FormResponse[]): string {
       cells,
     });
   }
+
+  return { columns, rows };
+}
+
+/**
+ * Builds an RFC 4180 CSV string from the responses returned by
+ * `GET /forms/:id/responses`: one column per form element (in the
+ * order questions first appear, with a "Submitted At" column last)
+ * and one row per response. Fields containing commas, quotes or
+ * newlines are quoted, and embedded quotes are doubled.
+ */
+export function responsesToCsv(responses: FormResponse[]): string {
+  const { columns, rows } = responsesToTable(responses);
 
   const lines = [
     [...columns.map(column => column.header), SUBMITTED_AT_HEADER]

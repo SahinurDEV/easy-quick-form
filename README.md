@@ -199,6 +199,23 @@ size and how many files (1-5) one response may carry.
 - **Clean-up.** Deleting a form or an account deletes its files. Files that were
   uploaded but never submitted are removed after `UPLOAD_ORPHAN_HOURS` (default 24).
 
+### Viewing responses
+
+**Show Responses** in a form's row menu on _My Forms_ has three views:
+
+- **One by one** — each response as it was submitted, with file downloads.
+- **Summary** — the total, responses per day for the last 30 days, and per question:
+  counts and percentages for choice questions (multiple choice, dropdown, combobox,
+  checklist, checkbox, switch), minimum, maximum, average and median for numbers, the
+  range for dates, the number of answers and the latest few for text, and the number
+  of files for uploads. The numbers are computed in MongoDB (5.2 or newer), so the
+  summary stays fast with thousands of responses. A question keeps its numbers when
+  you reword it; questions you removed are listed last.
+- **Table** — one row per response and one column per question, 20 per page, newest
+  first.
+
+**Download CSV** exports every response in any of the views.
+
 ### Response notifications
 
 Each form has a **Notifications** entry in its row menu on _My Forms_:
@@ -342,10 +359,12 @@ Sign-in is Google-only: the former email/password endpoints (`/auth/signup`, `/a
 <details>
 <summary><b>Form responses</b></summary>
 
-| Method | Endpoint               |
-| ------ | ---------------------- |
-| GET    | `/forms/:id/responses` |
-| POST   | `/forms/:id/responses` |
+| Method | Endpoint                                     |
+| ------ | -------------------------------------------- |
+| GET    | `/forms/:id/responses`                       |
+| GET    | `/forms/:id/responses?page=0&pageSize=20`    |
+| GET    | `/forms/:id/responses/summary?tz=Asia/Dhaka` |
+| POST   | `/forms/:id/responses`                       |
 
 </details>
 
@@ -359,7 +378,7 @@ Ideas we'd love help with (see the
 - [ ] Form templates (contact, feedback, event registration, quiz)
 - [ ] Conditional logic (show a field based on a previous answer)
 - [ ] Email/webhook notifications on new responses
-- [ ] Response analytics charts
+- [x] Response analytics charts
 - [ ] Embeddable forms (`<iframe>` / script snippet)
 - [ ] i18n
 

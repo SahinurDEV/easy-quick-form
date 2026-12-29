@@ -29,6 +29,8 @@ import { ScrollArea } from '../ui/ScrollArea';
 import { useState } from 'react';
 import BubbleMenuEditor from '../shared/BubbleMenuEditor';
 import { downloadCsv, responsesToCsv } from './responsesToCsv';
+import ResponseSummary from './ResponseSummary';
+import ResponsesTable from './ResponsesTable';
 import { format } from 'date-fns';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
@@ -47,6 +49,64 @@ type FormResponseType = {
   updatedAt: string;
   _id: string;
 };
+
+const VIEWS = [
+  { id: 'responses', label: 'One by one' },
+  { id: 'summary', label: 'Summary' },
+  { id: 'table', label: 'Table' },
+] as const;
+type View = (typeof VIEWS)[number]['id'];
+
+interface ViewTabsProps {
+  view: View;
+  onChange: (view: View) => void;
+}
+
+function ViewTabs({ view, onChange }: ViewTabsProps) {
+  // Arrow keys move between the tabs, as in any tab list.
+  const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    const step =
+      event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+    if (!step) return;
+    event.preventDefault();
+    const index = VIEWS.findIndex(({ id }) => id === view);
+    const next = VIEWS[(index + step + VIEWS.length) % VIEWS.length].id;
+    onChange(next);
+    event.currentTarget
+      .querySelector<HTMLButtonElement>(`#responses-tab-${next}`)
+      ?.focus();
+  };
+
+  return (
+    <div
+      role="tablist"
+      aria-label="How to show the responses"
+      className="inline-flex w-fit rounded-md bg-muted p-1"
+      onKeyDown={onKeyDown}
+    >
+      {VIEWS.map(({ id, label }) => (
+        <button
+          key={id}
+          type="button"
+          role="tab"
+          id={`responses-tab-${id}`}
+          aria-selected={view === id}
+          aria-controls="responses-tabpanel"
+          tabIndex={view === id ? 0 : -1}
+          className={
+            'rounded px-3 py-1 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring ' +
+            (view === id
+              ? 'bg-background text-foreground shadow'
+              : 'text-muted-foreground hover:text-foreground')
+          }
+          onClick={() => onChange(id)}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 interface Props {
   children: React.ReactNode;
@@ -70,6 +130,7 @@ export default function ResponsesDialog({
   });
 
   const [responseNum, setResponseNum] = useState(1);
+  const [view, setView] = useState<View>('responses');
 
   // Files have no public link: they are fetched with the owner's sign-in and
   // saved, never opened in the browser.
@@ -99,7 +160,7 @@ export default function ResponsesDialog({
       }}
     >
       <DialogTrigger>{children}</DialogTrigger>
-      <DialogContent className="gap-0">
+      <DialogContent className="max-h-[95vh] gap-0 overflow-y-auto sm:max-w-2xl">
         {isPending ? (
           <img
             src={LoadingSvg}
@@ -120,7 +181,7 @@ export default function ResponsesDialog({
         ) : (
           <>
             <DialogHeader className="space-y-4">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between pr-6">
                 <DialogTitle>{data.length} Responses</DialogTitle>
                 <Button
                   type="button"
@@ -132,7 +193,15 @@ export default function ResponsesDialog({
                   Download CSV
                 </Button>
               </div>
-              <div className="flex items-center justify-between">
+              <ViewTabs view={view} onChange={setView} />
+              <div
+                hidden={view !== 'responses'}
+                className={
+                  view === 'responses'
+                    ? 'flex items-center justify-between'
+                    : 'hidden'
+                }
+              >
                 <div className="flex items-center gap-4">
                   <Button
                     variant="ghost"
@@ -176,7 +245,30 @@ export default function ResponsesDialog({
                 </span>
               </div>
             </DialogHeader>
-            <ScrollArea className="mt-6 h-96">
+            {view === 'responses' ? null : (
+              <div
+                role="tabpanel"
+                id="responses-tabpanel"
+                aria-labelledby={`responses-tab-${view}`}
+                className="mt-6 min-w-0"
+              >
+                {view === 'summary' ? (
+                  <ResponseSummary formId={formId} />
+                ) : (
+                  <ResponsesTable formId={formId} />
+                )}
+              </div>
+            )}
+            <ScrollArea
+              role={view === 'responses' ? 'tabpanel' : undefined}
+              id={view === 'responses' ? 'responses-tabpanel' : undefined}
+              aria-labelledby={
+                view === 'responses' ? 'responses-tab-responses' : undefined
+              }
+              // Kept mounted so the response being read is still there.
+              hidden={view !== 'responses'}
+              className={view === 'responses' ? 'mt-6 h-96' : 'hidden'}
+            >
               <ol className="mx-6 mb-2 list-decimal space-y-4">
                 {data[responseNum - 1].response.map(
                   ({ answer, _id, elementType, question }) =>

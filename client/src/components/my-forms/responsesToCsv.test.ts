@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { escapeCsvField, responsesToCsv } from './responsesToCsv';
+import {
+  escapeCsvField,
+  responsesToCsv,
+  responsesToTable,
+} from './responsesToCsv';
 import type { FormResponse } from './responsesToCsv';
 
 const submittedAt = '2024-01-02T03:04:05.000Z';
@@ -297,5 +301,64 @@ describe('responsesToCsv with attached files', () => {
         `,${submittedAt}\r\n` +
         `"'=HYPERLINK(""http://evil.example"").pdf",${submittedAt}`,
     );
+  });
+});
+
+describe('responsesToTable', () => {
+  it('returns the columns and cells the CSV is built from', () => {
+    const table = responsesToTable([
+      {
+        createdAt: '2026-12-01T10:00:00.000Z',
+        response: [
+          {
+            elementType: 'single-line',
+            question: '<p>Name</p>',
+            answer: 'Ada',
+          },
+          { elementType: 'switch', question: '<p>Lunch?</p>', answer: false },
+        ],
+      },
+      {
+        createdAt: '2026-12-02T10:00:00.000Z',
+        response: [
+          { elementType: 'number', question: '<p>Age</p>', answer: '36' },
+        ],
+      },
+    ]);
+
+    expect(table.columns.map(column => column.header)).toEqual([
+      'Name',
+      'Lunch?',
+      'Age',
+    ]);
+    const cells = (row: number) =>
+      table.columns.map(column => table.rows[row].cells.get(column.id));
+    expect(cells(0)).toEqual(['Ada', 'No', undefined]);
+    expect(cells(1)).toEqual([undefined, undefined, '36']);
+    expect(table.rows[1].submittedAt).toBe('2026-12-02T10:00:00.000Z');
+  });
+
+  it('writes dates the way the caller asks, in dates and date ranges', () => {
+    const table = responsesToTable(
+      [
+        {
+          createdAt: '2026-12-01T10:00:00.000Z',
+          response: [
+            { elementType: 'date', question: 'When', answer: '2027-01-05' },
+            {
+              elementType: 'date-range',
+              question: 'Stay',
+              answer: { from: '2027-06-01', to: '2027-06-03' },
+            },
+          ],
+        },
+      ],
+      value => `<${String(value)}>`,
+    );
+
+    expect([...table.rows[0].cells.values()]).toEqual([
+      '<2027-01-05>',
+      '<2027-06-01> - <2027-06-03>',
+    ]);
   });
 });

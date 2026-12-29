@@ -13,18 +13,88 @@ import {
   isFileUploadElement,
 } from '../utils/fileUploadElements';
 import { isUploadId } from '../utils/uploadStorage';
+import { isValidTimeZone, summarizeResponses } from '../utils/responseSummary';
+
+const MAX_PAGE_SIZE = 100;
 
 export const getAllResponses = catchAsyncError(
   async (req: Request, res: Response, next: NextFunction) => {
     const form = await Form.findOne({ _id: req.params.id, user: req.userId });
     if (!form) return next(new AppError('No form found with that ID', 404));
 
-    const responses = await FormResponse.find({ form: req.params.id }).exec();
+    // Without `page` every response is returned, as before (the one-by-one
+    // view and the CSV export need them all). With it, one page, newest first.
+    if (req.query.page === undefined) {
+      const responses = await FormResponse.find({ form: req.params.id }).exec();
+
+      res.status(200).json({
+        status: 'success',
+        data: {
+          responses,
+        },
+      });
+      return;
+    }
+
+    const page = Number(req.query.page);
+    const pageSize =
+      req.query.pageSize === undefined ? 20 : Number(req.query.pageSize);
+    if (
+      !Number.isInteger(page) ||
+      page < 0 ||
+      !Number.isInteger(pageSize) ||
+      pageSize < 1 ||
+      pageSize > MAX_PAGE_SIZE
+    )
+      return next(
+        new AppError(
+          `page must be 0 or more and pageSize between 1 and ${MAX_PAGE_SIZE}`,
+          400,
+        ),
+      );
+
+    const [total, responses] = await Promise.all([
+      FormResponse.countDocuments({ form: form._id }),
+      FormResponse.find({ form: form._id })
+        .sort({ createdAt: -1, _id: -1 })
+        .skip(page * pageSize)
+        .limit(pageSize)
+        .exec(),
+    ]);
 
     res.status(200).json({
       status: 'success',
       data: {
         responses,
+        total,
+        page,
+        pageSize,
+      },
+    });
+  },
+);
+
+/**
+ * Counts and statistics over all responses of a form, for its owner. The
+ * work is done by the database: no response is loaded into the server.
+ */
+export const getResponseSummary = catchAsyncError(
+  async (req: Request, res: Response, next: NextFunction) => {
+    const form = await Form.findOne({
+      _id: req.params.id,
+      user: req.userId,
+    }).select('elements');
+    if (!form) return next(new AppError('No form found with that ID', 404));
+
+    // Days are counted in the viewer's time zone when the client names one.
+    const { tz } = req.query;
+    if (tz !== undefined && !isValidTimeZone(tz))
+      return next(new AppError('tz must be an IANA time zone name', 400));
+
+    res.status(200).json({
+      status: 'success',
+      data: {
+        summary: await summarizeResponses(form, tz ?? 'UTC'),
       },
     });
   },

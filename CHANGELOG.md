@@ -8,6 +8,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Response summary and table** in the responses dialog. A "Summary" tab shows the
+  total, responses per day for the last 30 days and, per question, counts and
+  percentages (choice questions), minimum, maximum, average and median (numbers), the
+  range (dates), the latest answers (text) and the number of files (uploads). A
+  "Table" tab shows one row per response, 20 per page. Both are computed and paged by
+  the server: new owner-only `GET /forms/{id}/responses/summary`, and
+  `GET /forms/{id}/responses` takes optional `page` and `pageSize`. The summary needs
+  MongoDB 5.2 or newer.
 - **File upload** form element: respondents can attach images, PDFs or documents (CVs,
   photos, receipts). The builder sets the allowed kinds, the largest file and how many
   files (1-5) a response may carry. Uploads are accepted from a fixed allow-list only
@@ -37,6 +45,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Server: responses are indexed by form and time (`{ form: 1, createdAt: 1 }`). The
+  index is built when the server starts.
+- The responses dialog is wider, and the existing view is now its "One by one" tab.
 - Server: `PATCH /forms/{id}` rejects `elements` that are not a list, and saving a form
   validates the settings of its file upload elements.
 - Stored response entries now also carry the `elementId` the client sends.
