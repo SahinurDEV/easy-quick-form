@@ -2,6 +2,7 @@ import {
   Navigate,
   RouterProvider,
   createBrowserRouter,
+  type RouteObject,
 } from 'react-router-dom';
 import { lazy, Suspense, type ReactNode } from 'react';
 import AuthLayout from './layouts/AuthLayout';
@@ -9,6 +10,7 @@ import BaseLayout from './layouts/BaseLayout';
 import RequireAuth from './components/auth/RequireAuth';
 import PersistLogin from './components/auth/PersistLogin';
 import Error from './pages/Error';
+import NoFraming from './components/shared/NoFraming';
 
 // Route components are lazy-loaded so each page ships in its own chunk
 // instead of one large bundle.
@@ -31,7 +33,8 @@ const lazyRoute = (node: ReactNode) => (
   <Suspense fallback={<PageLoader />}>{node}</Suspense>
 );
 
-const router = createBrowserRouter([
+// Everything but the public form page: never shown inside another site.
+const appRoutes: RouteObject[] = [
   {
     element: <AuthLayout />,
     errorElement: <Error />,
@@ -67,6 +70,10 @@ const router = createBrowserRouter([
       },
     ],
   },
+];
+
+const router = createBrowserRouter([
+  { element: <NoFraming />, errorElement: <Error />, children: appRoutes },
   {
     path: 'forms/:id',
     element: lazyRoute(<GeneratedForm />),

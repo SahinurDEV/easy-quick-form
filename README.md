@@ -85,6 +85,7 @@ for the full setup without Docker.
 - 🔎 Full **CRUD** and search over forms.
 - 📊 Form submission and response viewing.
 - 🔔 **Response notifications** per form: an email to the owner and/or a signed webhook (see [Response notifications](#response-notifications)).
+- 🧩 **Embed forms** in your own site with an auto-resizing `<iframe>`, and choose a thank-you message or a redirect after submitting (see [Embedding a form](#embedding-a-form)).
 - 🧰 Rich form elements — WYSIWYG editor, calendar, date-range picker, and more.
 - 📎 **File upload** element: respondents attach images, PDFs or documents; only the form owner can download them (see [File uploads](#file-uploads)).
 - 🪵 Centralized error logging and consistent error handling / user feedback.
@@ -225,6 +226,37 @@ Public forms need no account to answer, so every form is protected, and each for
   both, and write the message visitors see instead of the questions once it is
   closed (also used when you switch the form off). The response limit is exact, even
   when many people submit at the same moment. A closed form refuses file uploads too.
+
+### After submitting
+
+The same **Limits & protection** dialog has an **After submitting** section:
+
+- **Thank-you message.** Your own text in place of "Your response has been recorded."
+  It is plain text (up to 500 characters); markup in it is shown as written.
+- **Redirect.** Or send people to a page of yours. The address must start with
+  `http://` or `https://`. It is checked and stored by the server, and that stored
+  address is the only place people can be sent: nothing in the link to the form can
+  change it. The form names the destination for a moment before leaving.
+- **Submit another response.** Show or hide the link that brings back the empty form.
+
+### Embedding a form
+
+**Embed** in a form's row menu on _My Forms_ gives you an `<iframe>` snippet to paste
+into your own site, and the direct link.
+
+- The embedded form (`/forms/<id>?embed=1`) has no app header and no theme switch,
+  and its background is transparent, so your page shows through around the questions.
+- It is light by default. Add `&theme=dark` after `embed=1` for a dark page, or
+  `&theme=auto` to follow the visitor's device.
+- The form tells the page around it how tall it is, and the short script in the
+  snippet resizes the frame to fit (also after submitting). The script ignores every
+  message that does not come from its own frame and from your Easy Quick Form address,
+  and does nothing but set the height. Without the script (for example where your
+  site builder strips scripts) the form still works at the fixed height of the frame.
+- A redirect after submitting takes the whole page along, not just the frame.
+- Only form pages can be embedded. Sign-in, the builder, My Forms and settings refuse
+  to load inside another site (see `deploy/README.md` if you serve the client with
+  your own web server).
 
 ### Response notifications
 
@@ -387,7 +419,7 @@ Ideas we'd love help with (see the
 - [ ] Conditional logic (show a field based on a previous answer)
 - [ ] Email/webhook notifications on new responses
 - [ ] Response analytics charts
-- [ ] Embeddable forms (`<iframe>` / script snippet)
+- [x] Embeddable forms (`<iframe>` / script snippet)
 - [ ] i18n
 
 Have another idea? [Open a feature request](https://github.com/SahinurDEV/easy-quick-form/issues/new/choose).

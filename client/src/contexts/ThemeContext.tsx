@@ -8,6 +8,8 @@ import {
   type ReactNode,
 } from 'react';
 
+import { embeddedFormTheme } from '../utils/embed';
+
 export type Theme = 'light' | 'dark' | 'system';
 
 interface ThemeContextType {
@@ -33,6 +35,9 @@ export function ThemeProvider({
   storageKey?: string;
 }) {
   const [theme, setThemeState] = useState<Theme>(() => {
+    // A form embedded in another site takes its theme from that site.
+    const embedded = embeddedFormTheme();
+    if (embedded) return embedded;
     try {
       const storedTheme = localStorage.getItem(storageKey);
       return isValidTheme(storedTheme) ? storedTheme : defaultTheme;

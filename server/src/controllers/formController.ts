@@ -10,6 +10,7 @@ import { prepareFormElements } from '../utils/fileUploadElements';
 import { deleteUploadsForForms } from '../utils/uploadStorage';
 import { closedMessage, getClosedReason } from '../utils/formAvailability';
 import { requiresTurnstile } from '../utils/turnstile';
+import { afterSubmitSettings } from '../utils/afterSubmit';
 
 const SORTABLE_FIELDS = new Set([
   'name',
@@ -141,6 +142,8 @@ export const getForm = catchAsyncError(
           closed,
           closedMessage: closed ? closedMessage(form) : null,
           turnstileRequired: requiresTurnstile(form),
+          // What the form page does once a response was sent.
+          afterSubmit: afterSubmitSettings(form),
         },
       },
     });

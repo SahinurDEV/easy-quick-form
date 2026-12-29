@@ -117,6 +117,27 @@ const openapiSpec = {
             description: 'Shown to visitors while the form is closed',
           },
           defaultClosedMessage: { type: 'string' },
+          thankYouMessage: {
+            type: 'string',
+            maxLength: 500,
+            nullable: true,
+            description:
+              'Plain text shown after a response was submitted, instead of the default',
+          },
+          defaultThankYouMessage: { type: 'string' },
+          redirectUrl: {
+            type: 'string',
+            format: 'uri',
+            maxLength: 2048,
+            nullable: true,
+            description:
+              'Respondents are sent to this http(s) address after submitting; it wins over thankYouMessage',
+          },
+          allowAnotherResponse: {
+            type: 'boolean',
+            description:
+              'Offer a "Submit another response" link after submitting (default true)',
+          },
           responseCount: { type: 'integer' },
           closedReason: {
             type: 'string',
@@ -312,7 +333,7 @@ const openapiSpec = {
         tags: ['Forms'],
         summary: 'Get a form by id',
         description:
-          'Public. Besides the form itself the answer has `closed` (the form takes no responses right now: switched off, past its closing time or full), `closedMessage` (the text to show while closed, otherwise null) and `turnstileRequired` (a submission needs a Turnstile token). The limits themselves are only visible to the owner.',
+          'Public. Besides the form itself the answer has `closed` (the form takes no responses right now: switched off, past its closing time or full), `closedMessage` (the text to show while closed, otherwise null) and `turnstileRequired` (a submission needs a Turnstile token). The limits themselves are only visible to the owner. `afterSubmit` says what the form page does once a response was sent: `{ message, redirectUrl, allowAnother }`, where `message` is plain text or null for the default, and `redirectUrl` is null or the http(s) address the owner stored.',
         parameters: [
           {
             name: 'id',
@@ -460,7 +481,7 @@ const openapiSpec = {
         tags: ['Form Limits & Protection'],
         summary: 'Change the limits and spam protection of a form (owner only)',
         description:
-          'Only the fields that are sent change. null removes a limit; an empty or null closedMessage brings back the default text. turnstileEnabled can only be turned on when the server has Turnstile keys. The response limit is exact: a slot is taken atomically before a response is stored, so concurrent submissions cannot exceed it.',
+          'Only the fields that are sent change. null removes a limit; an empty or null closedMessage or thankYouMessage brings back the default text, and an empty or null redirectUrl removes the redirect. redirectUrl must be an absolute http:// or https:// address without a user name or password. turnstileEnabled can only be turned on when the server has Turnstile keys. The response limit is exact: a slot is taken atomically before a response is stored, so concurrent submissions cannot exceed it.',
         security: [{ bearerAuth: [] }],
         parameters: [
           {
@@ -494,6 +515,18 @@ const openapiSpec = {
                     maxLength: 500,
                     nullable: true,
                   },
+                  thankYouMessage: {
+                    type: 'string',
+                    maxLength: 500,
+                    nullable: true,
+                  },
+                  redirectUrl: {
+                    type: 'string',
+                    format: 'uri',
+                    maxLength: 2048,
+                    nullable: true,
+                  },
+                  allowAnotherResponse: { type: 'boolean' },
                 },
               },
             },

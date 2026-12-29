@@ -9,6 +9,7 @@ import {
   CopyIcon,
   BellIcon,
   ShieldCheckIcon,
+  CodeIcon,
 } from 'lucide-react';
 
 import { Button } from '@/components/ui/Button';
@@ -35,6 +36,7 @@ import { useNavigate } from 'react-router-dom';
 import ResponsesDialog from './ResponsesDialog';
 import NotificationsDialog from './NotificationsDialog';
 import SubmissionSettingsDialog from './SubmissionSettingsDialog';
+import EmbedDialog from './EmbedDialog';
 
 export default function DataTableRowActions({ formId }: { formId: string }) {
   const [open, setOpen] = useState(false);
@@ -98,6 +100,15 @@ export default function DataTableRowActions({ formId }: { formId: string }) {
           <CopyIcon className="h-4 w-4 text-muted-foreground" />
           <span>Copy form link</span>
         </DropdownMenuItem>
+        <EmbedDialog formId={formId} closeHandler={() => setOpen(false)}>
+          <DropdownMenuItem
+            className="flex items-center gap-2"
+            onSelect={e => e.preventDefault()}
+          >
+            <CodeIcon className="h-4 w-4 text-muted-foreground" />
+            <span>Embed</span>
+          </DropdownMenuItem>
+        </EmbedDialog>
         <ResponsesDialog formId={formId} closeHandler={() => setOpen(false)}>
           <DropdownMenuItem
             className="flex items-center gap-2"

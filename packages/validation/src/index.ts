@@ -133,6 +133,26 @@ export const formNotificationsSchema = z.object({
 // how many responses a form takes and until when. `null` removes a limit.
 export const FORM_MAX_RESPONSES_LIMIT = 1_000_000;
 export const FORM_CLOSED_MESSAGE_MAX_LENGTH = 500;
+export const FORM_THANK_YOU_MESSAGE_MAX_LENGTH = 500;
+export const FORM_REDIRECT_URL_MAX_LENGTH = 2048;
+
+/**
+ * A page respondents may be sent to after submitting: an absolute http(s)
+ * address without a user name or password in it.
+ */
+export const isRedirectUrl = (value: string) => {
+  try {
+    const { protocol, username, password, hostname } = new URL(value);
+    return (
+      (protocol === 'http:' || protocol === 'https:') &&
+      hostname !== '' &&
+      username === '' &&
+      password === ''
+    );
+  } catch {
+    return false;
+  }
+};
 
 export const formSubmissionSettingsSchema = z.object({
   turnstileEnabled: z.boolean().optional(),
@@ -166,6 +186,29 @@ export const formSubmissionSettingsSchema = z.object({
     )
     .nullable()
     .optional(),
+  // What respondents see after submitting: this text, or (when set) a
+  // redirect to another page. null or '' brings back the default.
+  thankYouMessage: z
+    .string()
+    .trim()
+    .max(
+      FORM_THANK_YOU_MESSAGE_MAX_LENGTH,
+      `Keep the message under ${FORM_THANK_YOU_MESSAGE_MAX_LENGTH} characters`,
+    )
+    .nullable()
+    .optional(),
+  redirectUrl: z
+    .string()
+    .trim()
+    .max(FORM_REDIRECT_URL_MAX_LENGTH, 'The URL is too long')
+    .refine(
+      value => value === '' || isRedirectUrl(value),
+      'Enter a full address starting with http:// or https://',
+    )
+    .nullable()
+    .optional(),
+  // Offer a "Submit another response" link after submitting.
+  allowAnotherResponse: z.boolean().optional(),
 });
 
 // ---------------------------------------------------------------------------

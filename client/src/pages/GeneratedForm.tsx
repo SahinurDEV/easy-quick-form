@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
-import { LockIcon } from 'lucide-react';
+import { CheckCircle2Icon, LockIcon } from 'lucide-react';
 
 import { Button } from '../components/ui/Button';
 import {
@@ -32,8 +32,19 @@ import {
   uploadedFileIds,
 } from '../utils/fileUpload';
 import TurnstileWidget from '../components/shared/TurnstileWidget';
+import {
+  EMBED_HEIGHT_MESSAGE,
+  isFramed,
+  leaveTo,
+  safeRedirectUrl,
+  type EmbedHeightMessage,
+} from '../utils/embed';
+import { cn } from '../lib/utils';
 
 const DEFAULT_CLOSED_MESSAGE = 'The form is no longer accepting submissions';
+const DEFAULT_THANK_YOU_MESSAGE = 'Your response has been recorded.';
+/** How long the destination is shown before the redirect. */
+const REDIRECT_DELAY_MS = 1500;
 
 type ResponseEntry = {
   elementId: string;
@@ -79,6 +90,15 @@ const ClearFormButton = ({ onClear, disabled = false }: Props) => (
 
 export default function GeneratedForm() {
   const { id } = useParams();
+  const [searchParams] = useSearchParams();
+  // Embedded in another page: no app header, no page background, and the
+  // page around it is told how tall the form is. A form that is framed
+  // without the parameter is treated the same way.
+  const [embedded] = useState(
+    () => searchParams.get('embed') === '1' || isFramed(),
+  );
+  const [submitted, setSubmitted] = useState(false);
+  const rootRef = useRef<HTMLFormElement>(null);
 
   const { data, isPending, isError } = useQuery<FormType>({
     queryKey: ['forms', id],
@@ -127,11 +147,10 @@ export default function GeneratedForm() {
       setTurnstileResetKey(key => key + 1);
     },
     onSuccess: () => {
-      toast.success('Form submitted successfully');
-      // An uploaded file belongs to one response, so it can't be sent again.
-      data?.elements.forEach(({ id, type }) => {
-        if (type === FILE_UPLOAD_ELEMENT_TYPE) form.setValue(id, []);
-      });
+      // The answers are gone from the page: an uploaded file belongs to one
+      // response, and "Submit another response" starts from an empty form.
+      form.reset();
+      setSubmitted(true);
     },
     onError: error => {
       const message = isAxiosError(error)
@@ -151,6 +170,58 @@ export default function GeneratedForm() {
   useTitle(data?.name || 'Easy Quick Form');
 
   const form = useForm();
+
+  // Where to go after submitting comes from the form's stored settings only,
+  // never from the address of this page.
+  const redirectUrl = safeRedirectUrl(data?.afterSubmit?.redirectUrl);
+  const redirectHref = redirectUrl?.href;
+  useEffect(() => {
+    if (!submitted || !redirectHref) return;
+    const timer = setTimeout(
+      () => leaveTo(new URL(redirectHref), embedded),
+      REDIRECT_DELAY_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [submitted, redirectHref, embedded]);
+
+  const submitAnother = () => {
+    shownAtRef.current = performance.now();
+    setSubmitted(false);
+  };
+
+  // The page around an embedded form shows through between the questions.
+  useEffect(() => {
+    if (!embedded) return;
+    // index.html sets this before the first paint for ?embed=1.
+    document.documentElement.classList.add('embed');
+    return () => document.documentElement.classList.remove('embed');
+  }, [embedded]);
+
+  // An embedded form reports its height, so the frame can fit it.
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!embedded || !root || !id || window.parent === window) return;
+
+    let last = -1;
+    const report = () => {
+      const height = Math.ceil(root.getBoundingClientRect().height);
+      if (height === last) return;
+      last = height;
+      const message: EmbedHeightMessage = {
+        type: EMBED_HEIGHT_MESSAGE,
+        formId: id,
+        height,
+      };
+      // Any page may embed a form, and a height is no secret: hence '*'.
+      window.parent.postMessage(message, '*');
+    };
+
+    report();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(report);
+    observer.observe(root);
+    return () => observer.disconnect();
+  }, [embedded, id]);
 
   useEffect(() => {
     if (!data) return;
@@ -207,47 +278,107 @@ export default function GeneratedForm() {
     mutation.mutate(response);
   };
 
+  const mainClass = cn(
+    'mx-auto h-full w-full max-w-[720px]',
+    embedded ? 'p-1' : 'mt-16 p-5',
+  );
+
   return (
     <Form {...form}>
       <form
-        className="flex min-h-[100dvh] flex-col bg-muted"
+        ref={rootRef}
+        className={cn(
+          'flex flex-col',
+          embedded ? 'bg-transparent' : 'min-h-[100dvh] bg-muted',
+        )}
         onSubmit={form.handleSubmit(onSubmit)}
       >
-        <header className="fixed left-0 right-0 top-0 z-30 border-b bg-background/80 backdrop-blur-sm">
-          <div className="mx-auto flex h-16 w-full max-w-[1440px] items-center justify-between px-6">
-            <Link to="/">
-              <h1 className="font-cursive text-3xl font-bold text-primary">
-                Easy Quick Form
-              </h1>
-            </Link>
-            <div className="flex items-center gap-6">
-              <ThemeToggle />
-              {isClosed ? null : (
-                <>
-                  <ClearFormButton
-                    disabled={isPending || mutation.isPending}
-                    onClear={() => form.reset()}
-                  />
-                  <Button disabled={isPending} isLoading={mutation.isPending}>
-                    Submit Form
-                  </Button>
-                </>
-              )}
+        {embedded ? null : (
+          <header className="fixed left-0 right-0 top-0 z-30 border-b bg-background/80 backdrop-blur-sm">
+            <div className="mx-auto flex h-16 w-full max-w-[1440px] items-center justify-between px-6">
+              <Link to="/">
+                <h1 className="font-cursive text-3xl font-bold text-primary">
+                  Easy Quick Form
+                </h1>
+              </Link>
+              <div className="flex items-center gap-6">
+                <ThemeToggle />
+                {isClosed || submitted ? null : (
+                  <>
+                    <ClearFormButton
+                      disabled={isPending || mutation.isPending}
+                      onClear={() => form.reset()}
+                    />
+                    <Button disabled={isPending} isLoading={mutation.isPending}>
+                      Submit Form
+                    </Button>
+                  </>
+                )}
+              </div>
             </div>
-          </div>
-        </header>
+          </header>
+        )}
         {isPending ? (
           <img
             src={LoadingSvg}
             alt="Loading Spinner"
-            className="mx-auto mt-24 h-20"
+            className={cn('mx-auto h-20', embedded ? 'my-6' : 'mt-24')}
           />
         ) : isError ? (
-          <div className="mt-24">
+          <div className={embedded ? 'my-6' : 'mt-24'}>
             <Error fullScreen={false} />
           </div>
+        ) : submitted ? (
+          <main className={mainClass}>
+            <section
+              role="status"
+              className="flex flex-col items-center gap-4 rounded-md border border-border bg-background px-5 py-12 text-center text-foreground"
+            >
+              <CheckCircle2Icon
+                aria-hidden="true"
+                className="h-10 w-10 text-primary"
+              />
+              <h2 className="text-2xl font-medium">{data.name}</h2>
+              {redirectUrl ? (
+                <>
+                  <p className="max-w-prose break-words text-muted-foreground">
+                    Thank you. Taking you to{' '}
+                    <span className="font-medium text-foreground">
+                      {redirectUrl.host}
+                    </span>
+                    …
+                  </p>
+                  <a
+                    href={redirectUrl.href}
+                    target={embedded ? '_top' : undefined}
+                    rel="noopener noreferrer"
+                    className="text-sm font-medium text-primary underline underline-offset-4"
+                  >
+                    Continue now
+                  </a>
+                </>
+              ) : (
+                <>
+                  {/* Plain text: React escapes it, so markup stays text. */}
+                  <p className="max-w-prose whitespace-pre-line break-words text-muted-foreground">
+                    {data.afterSubmit?.message || DEFAULT_THANK_YOU_MESSAGE}
+                  </p>
+                  {(data.afterSubmit?.allowAnother ?? true) ? (
+                    <Button
+                      type="button"
+                      variant="link"
+                      className="h-auto p-0"
+                      onClick={submitAnother}
+                    >
+                      Submit another response
+                    </Button>
+                  ) : null}
+                </>
+              )}
+            </section>
+          </main>
         ) : isClosed ? (
-          <main className="mx-auto mt-16 h-full w-full max-w-[720px] p-5">
+          <main className={mainClass}>
             <section
               role="status"
               className="flex flex-col items-center gap-4 rounded-md border border-border bg-background px-5 py-12 text-center text-foreground"
@@ -263,7 +394,7 @@ export default function GeneratedForm() {
             </section>
           </main>
         ) : (
-          <main className="mx-auto mt-16 h-full w-full max-w-[720px] p-5">
+          <main className={mainClass}>
             {/* Not for people: hidden from sight, the keyboard and screen
                 readers. Bots that fill in every field give themselves away. */}
             <div

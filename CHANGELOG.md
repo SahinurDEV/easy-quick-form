@@ -8,6 +8,22 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **After-submit settings** per form (My Forms → row menu → Limits & protection →
+  "After submitting"): your own thank-you message (plain text, up to 500 characters),
+  or a page to send people to instead, and whether to offer "Submit another response".
+  The redirect address must be an absolute `http://` or `https://` address; the server
+  validates it, stores it and is the only source of it (nothing in the address of the
+  form page can change where people are sent), and the form names the destination
+  before leaving. `GET`/`PATCH /forms/{id}/submission-settings` carry
+  `thankYouMessage`, `redirectUrl` and `allowAnotherResponse`, and `GET /forms/{id}`
+  reports them as `afterSubmit`.
+- **Embedding.** A new **Embed** entry in the row menu on _My Forms_ gives an
+  `<iframe>` snippet and the direct link. `/forms/{id}?embed=1` shows the form without
+  the app header and theme switch on a transparent background (light by default,
+  `&theme=dark` or `&theme=auto` to change that) and reports its height to the page
+  around it, so the snippet's short script keeps the frame as tall as the form. The
+  script only accepts messages from its own frame, from this app's origin and of the
+  expected shape. See "Embedding a form" in the README.
 - **Spam protection and response limits** for public forms. Submissions are limited to
   100 per 10 minutes per IP address (new optional `SUBMIT_RATE_LIMIT`); the form page
   carries a hidden honeypot field and a time-to-submit check, and submissions that trip
@@ -49,6 +65,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- After a response is sent the public form now shows a thank-you panel in place of the
+  questions (it used to keep the filled-in form and show a toast).
+- Only public form pages can be shown inside other sites. The client's nginx
+  (`client/nginx.conf`) now sends `X-Frame-Options: SAMEORIGIN` and
+  `Content-Security-Policy: frame-ancestors 'self'` for every other page, and the app
+  itself refuses to render sign-in, the builder, My Forms and settings inside a frame
+  of another site. Nothing to change in the host nginx; see `deploy/README.md`.
 - A form that takes no responses (switched off, past its closing time or full) now
   shows a "closed" notice instead of its questions, and `GET /forms/{id}` reports
   `closed`, `closedMessage` and `turnstileRequired`. `POST /forms/{id}/responses`

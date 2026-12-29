@@ -53,3 +53,8 @@
 .rdp-vhidden {
   @apply hidden;
 }
+
+/* A form embedded in another site: that site's background shows through */
+html.embed body {
+  background-color: transparent;
+}

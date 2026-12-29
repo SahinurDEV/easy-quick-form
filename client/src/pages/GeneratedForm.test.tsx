@@ -15,6 +15,11 @@ const axios = vi.hoisted(() => Object.assign(vi.fn(), { post: vi.fn() }));
 vi.mock('../lib/axios', () => ({ default: axios }));
 const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }));
 vi.mock('react-hot-toast', () => ({ default: toast }));
+const embed = vi.hoisted(() => ({ leaveTo: vi.fn(), isFramed: vi.fn() }));
+vi.mock('../utils/embed', async importOriginal => ({
+  ...(await importOriginal<typeof import('../utils/embed')>()),
+  ...embed,
+}));
 vi.mock('../components/header/ThemeToggle', () => ({
   ThemeToggle: () => null,
 }));
@@ -38,7 +43,10 @@ const form = {
 
 const SITE_KEY = 'site-key';
 
-const renderForm = async (overrides: Record<string, unknown> = {}) => {
+const renderForm = async (
+  overrides: Record<string, unknown> = {},
+  entry = '/forms/form-1',
+) => {
   axios.mockImplementation((url: string) =>
     Promise.resolve(
       url === '/forms/protection-config'
@@ -52,7 +60,7 @@ const renderForm = async (overrides: Record<string, unknown> = {}) => {
         new QueryClient({ defaultOptions: { queries: { retry: false } } })
       }
     >
-      <MemoryRouter initialEntries={['/forms/form-1']}>
+      <MemoryRouter initialEntries={[entry]}>
         <Routes>
           <Route path="/forms/:id" element={<GeneratedForm />} />
         </Routes>
@@ -72,6 +80,8 @@ const chooseCv = () =>
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  vi.useRealTimers();
+  embed.isFramed.mockReturnValue(false);
   delete window.turnstile;
 });
 
@@ -155,12 +165,13 @@ describe('public form with a file upload question', () => {
         ],
       }),
     );
-    await vi.waitFor(() =>
-      expect(toast.success).toHaveBeenCalledWith('Form submitted successfully'),
+    // The thank-you panel takes the place of the questions...
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Submit another response' }),
     );
-    await vi.waitFor(() =>
-      expect(screen.queryByText('cv.pdf')).not.toBeInTheDocument(),
-    );
+    // ...and a file belongs to one response: the new form starts without it.
+    await screen.findByTestId('file-input-cv');
+    expect(screen.queryByText('cv.pdf')).not.toBeInTheDocument();
   });
 });
 
@@ -347,9 +358,12 @@ describe('public form: Turnstile', () => {
 
     await vi.waitFor(() => expect(axios.post).toHaveBeenCalledTimes(1));
     expect(lastSubmission().turnstileToken).toBe('token-1');
-    await vi.waitFor(() => expect(api.reset).toHaveBeenCalledWith('widget-1'));
 
-    // The used token is gone: a second submit needs a new pass.
+    // The used token is gone: another response needs a new pass.
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Submit another response' }),
+    );
+    await vi.waitFor(() => expect(api.render).toHaveBeenCalledTimes(2));
     submit();
     await vi.waitFor(() => expect(toast.error).toHaveBeenCalled());
     expect(axios.post).toHaveBeenCalledTimes(1);
@@ -391,5 +405,207 @@ describe('public form: Turnstile', () => {
 
     await vi.waitFor(() => expect(toast.error).toHaveBeenCalled());
     expect(axios.post).not.toHaveBeenCalled();
+  });
+});
+
+describe('public form: after submitting', () => {
+  const send = async (
+    afterSubmit?: Record<string, unknown>,
+    entry?: string,
+  ) => {
+    axios.post.mockResolvedValue({ data: { status: 'success' } });
+    await renderForm({ ...simpleForm, afterSubmit }, entry);
+    submit();
+    return screen.findByRole('status');
+  };
+
+  it('shows the default thank-you text in place of the questions', async () => {
+    const panel = await send();
+
+    expect(panel).toHaveTextContent('Your response has been recorded.');
+    expect(
+      screen.queryByRole('button', { name: 'Submit Form' }),
+    ).not.toBeInTheDocument();
+    expect(embed.leaveTo).not.toHaveBeenCalled();
+  });
+
+  it('shows the owner’s message as text, never as markup', async () => {
+    const message = 'Thanks!\n<img src=x onerror="alert(1)"> <b>bye</b>';
+    const panel = await send({
+      message,
+      redirectUrl: null,
+      allowAnother: true,
+    });
+
+    expect(panel).toHaveTextContent(
+      '<img src=x onerror="alert(1)"> <b>bye</b>',
+    );
+    expect(panel.querySelector('img, b')).toBeNull();
+  });
+
+  it('brings back an empty form for another response', async () => {
+    await send({ message: null, redirectUrl: null, allowAnother: true });
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Submit another response' }),
+    );
+
+    expect(
+      (await screen.findAllByRole('button', { name: 'Submit Form' })).length,
+    ).toBe(2);
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('offers no second response when the owner turned that off', async () => {
+    await send({ message: 'Done', redirectUrl: null, allowAnother: false });
+
+    expect(
+      screen.queryByRole('button', { name: 'Submit another response' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('names the destination and then leaves for the stored address', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const panel = await send({
+      message: 'Not shown',
+      redirectUrl: 'https://example.com/thanks?x=1',
+      allowAnother: true,
+    });
+
+    expect(panel).toHaveTextContent('Taking you to example.com');
+    expect(panel).not.toHaveTextContent('Not shown');
+    expect(screen.getByRole('link', { name: 'Continue now' })).toHaveAttribute(
+      'href',
+      'https://example.com/thanks?x=1',
+    );
+    expect(embed.leaveTo).not.toHaveBeenCalled();
+
+    act(() => void vi.advanceTimersByTime(1500));
+
+    expect(embed.leaveTo).toHaveBeenCalledTimes(1);
+    expect(embed.leaveTo.mock.calls[0][0].href).toBe(
+      'https://example.com/thanks?x=1',
+    );
+    expect(embed.leaveTo.mock.calls[0][1]).toBe(false);
+  });
+
+  it('never takes the destination from the address of the page', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const panel = await send(
+      { message: null, redirectUrl: null, allowAnother: true },
+      '/forms/form-1?redirectUrl=https://evil.example/&redirect=https://evil.example/&next=//evil.example',
+    );
+
+    act(() => void vi.advanceTimersByTime(5000));
+
+    expect(panel).toHaveTextContent('Your response has been recorded.');
+    expect(
+      screen.queryByRole('link', { name: 'Continue now' }),
+    ).not.toBeInTheDocument();
+    expect(embed.leaveTo).not.toHaveBeenCalled();
+  });
+
+  it.each(['javascript:alert(1)', 'data:text/html,x', '//evil.example', 'x'])(
+    'does not follow the stored address %s',
+    async redirectUrl => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const panel = await send({
+        message: null,
+        redirectUrl,
+        allowAnother: true,
+      });
+
+      act(() => void vi.advanceTimersByTime(5000));
+
+      expect(panel).toHaveTextContent('Your response has been recorded.');
+      expect(
+        screen.queryByRole('link', { name: 'Continue now' }),
+      ).not.toBeInTheDocument();
+      expect(embed.leaveTo).not.toHaveBeenCalled();
+    },
+  );
+});
+
+describe('public form: embedded', () => {
+  const parent = window.parent;
+  const postMessage = vi.fn();
+  const fakeParent = (height: number) => {
+    Object.defineProperty(window, 'parent', {
+      configurable: true,
+      value: { postMessage },
+    });
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+      height,
+    } as DOMRect);
+  };
+
+  afterEach(() => {
+    Object.defineProperty(window, 'parent', {
+      configurable: true,
+      value: parent,
+    });
+    vi.restoreAllMocks();
+  });
+
+  it('keeps the app header on the normal page and posts nothing', async () => {
+    fakeParent(480.2);
+    await renderForm(simpleForm);
+
+    expect(screen.getByRole('banner')).toBeInTheDocument();
+    expect(postMessage).not.toHaveBeenCalled();
+  });
+
+  it('drops the app header with ?embed=1 and reports its height', async () => {
+    fakeParent(480.2);
+    await renderForm(simpleForm, '/forms/form-1?embed=1');
+
+    expect(screen.queryByRole('banner')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: 'Easy Quick Form' }),
+    ).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Submit Form' })).toHaveLength(
+      1,
+    );
+    expect(postMessage).toHaveBeenCalledWith(
+      { type: 'eqf:height', formId: 'form-1', height: 481 },
+      '*',
+    );
+  });
+
+  it('treats a form framed without the parameter the same way', async () => {
+    embed.isFramed.mockReturnValue(true);
+    fakeParent(300);
+    await renderForm(simpleForm);
+
+    expect(screen.queryByRole('banner')).not.toBeInTheDocument();
+    expect(postMessage).toHaveBeenCalledWith(
+      { type: 'eqf:height', formId: 'form-1', height: 300 },
+      '*',
+    );
+  });
+
+  it('takes the page around it along when it redirects', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    axios.post.mockResolvedValue({ data: { status: 'success' } });
+    await renderForm(
+      {
+        ...simpleForm,
+        afterSubmit: {
+          message: null,
+          redirectUrl: 'https://example.com/thanks',
+          allowAnother: true,
+        },
+      },
+      '/forms/form-1?embed=1',
+    );
+    submit();
+    await screen.findByRole('status');
+
+    expect(screen.getByRole('link', { name: 'Continue now' })).toHaveAttribute(
+      'target',
+      '_top',
+    );
+    act(() => void vi.advanceTimersByTime(1500));
+    expect(embed.leaveTo.mock.calls[0][1]).toBe(true);
   });
 });

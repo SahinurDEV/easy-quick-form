@@ -17,6 +17,13 @@ export type FormType = {
   closedMessage?: string | null;
   /** Only on a form fetched by id: submitting needs a Turnstile token. */
   turnstileRequired?: boolean;
+  /** Only on a form fetched by id: what happens after a response is sent. */
+  afterSubmit?: {
+    /** Plain text; null for the default. */
+    message: string | null;
+    redirectUrl: string | null;
+    allowAnother: boolean;
+  };
   createdAt: string;
   updatedAt: string;
 };

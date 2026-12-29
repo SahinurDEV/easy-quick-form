@@ -93,6 +93,27 @@ dashboard, put its two keys in `.env` as `TURNSTILE_SITE_KEY` and
 able to reach `challenges.cloudflare.com`; when it cannot, forms with the check on
 refuse submissions instead of letting them through.
 
+Embedding forms in other sites needs nothing either. The client container's own nginx
+(`client/nginx.conf`, part of the image) sends `X-Frame-Options: SAMEORIGIN` and
+`Content-Security-Policy: frame-ancestors 'self'` for every page except the public form
+pages (`/forms/<id>`), and the host nginx of the example passes those headers through
+unchanged. So the next deploy is enough; there is nothing to edit in
+`/etc/nginx/sites-available/easy-quick-form`. Two things to keep in mind if your host
+nginx differs from the example:
+
+- Do not add `X-Frame-Options` or a `frame-ancestors` policy for the whole site there
+  (`add_header` in the `server` block or in `location /`): that would stop form pages
+  from being embedded.
+- If you serve the client's files with a web server of your own instead of the client
+  container, copy the two `location` blocks of `client/nginx.conf`.
+
+Check after a deploy:
+
+```bash
+curl -sI https://<your domain>/login | grep -iE 'x-frame-options|content-security-policy'   # both headers
+curl -sI https://<your domain>/forms/abc | grep -iE 'x-frame-options|content-security-policy' # nothing
+```
+
 If you deploy a fork, also set `GITHUB_REPO=<owner>/<repo>` for the service (for
 example with `systemctl edit easy-quick-form-deploy.service`).
 
