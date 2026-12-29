@@ -33,7 +33,7 @@
   },
   "homepage": "https://eqf.sahinur.dev",
   "devDependencies": {
-    "prettier": "^3.10.1"
+    "prettier": "^3.10.3"
   },
   "pnpm": {
     "overrides": {
