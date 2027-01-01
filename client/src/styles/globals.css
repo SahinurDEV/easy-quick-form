@@ -45,15 +45,10 @@
 }
 
 @layer components {
-  /* Large headings. Bangla letters have marks above and below the line: they
-     need more height, and touch when they are set tight. */
+  /* Large headings. */
   .display {
     letter-spacing: -0.025em;
     line-height: 1.1;
-  }
-  .display:lang(bn) {
-    letter-spacing: 0;
-    line-height: 1.35;
   }
 }
 

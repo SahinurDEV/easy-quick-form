@@ -89,7 +89,6 @@ for the full setup without Docker.
 - 🧰 Rich form elements — WYSIWYG editor, calendar, date-range picker, and more.
 - 🔀 **Conditional logic**: show a question only when earlier answers call for it, checked again by the server (see [Conditional logic](#conditional-logic)).
 - 🪜 **Multi-step forms**: a Page Break element splits a form into steps with Back / Next and a progress bar (see [Multi-step forms](#multi-step-forms)).
-- 🌐 **English and বাংলা**: the app has a language switch, and every form has a "Form language" for the texts respondents see (see [Languages](#languages)).
 - 📎 **File upload** element: respondents attach images, PDFs or documents; only the form owner can download them (see [File uploads](#file-uploads)).
 - 🪵 Centralized error logging and consistent error handling / user feedback.
 
@@ -339,39 +338,10 @@ into your own site, and the direct link.
   message that does not come from its own frame and from your Easy Quick Form address,
   and does nothing but set the height. Without the script (for example where your
   site builder strips scripts) the form still works at the fixed height of the frame.
-- The form's own texts follow its "Form language". Add `&lang=bn` or `&lang=en` after
-  `embed=1` to choose the language for one page of yours (see [Languages](#languages)).
 - A redirect after submitting takes the whole page along, not just the frame.
 - Only form pages can be embedded. Sign-in, the builder, My Forms and settings refuse
   to load inside another site (see `deploy/README.md` if you serve the client with
   your own web server).
-
-### Languages
-
-The interface is available in **English** and **বাংলা (Bangla)**. Two settings exist,
-and they are independent:
-
-- **Your language** (the app). The language button next to the theme switch changes
-  the builder, My Forms, the dialogs and settings. The first time, it follows your
-  browser's language and falls back to English; your choice is remembered in the
-  browser.
-- **Form language** (what respondents see). _My Forms_ → row menu → **Limits &
-  protection** → "Form language": **Auto** (the language of the respondent's browser,
-  English when it is not one we have), **English** or **বাংলা**. It sets the texts the
-  form page adds on its own: Submit, Next and Back, "Step 2 of 4", "Required", the
-  messages about missing answers and uploads, and the default closed and thank-you
-  texts. In Bangla, numbers in those texts use Bangla digits ("ধাপ ২ / ৪").
-- **Your own words are never translated**: the form name, questions, options, step
-  titles, and your own closed and thank-you messages are shown as you wrote them.
-- An embedded form can be given a language by the page that embeds it:
-  `/forms/<id>?embed=1&lang=bn`. This wins over the form's setting, and is ignored
-  outside embed mode.
-- A form page downloads the texts of one language only, and none of the app's.
-- Still in English everywhere: the ready-made templates, the CSV export, emails and
-  webhooks, and most error messages that come from the server while you manage your
-  forms.
-
-Want another language? See [Adding a language](./CONTRIBUTING.md#adding-a-language).
 
 ### Response notifications
 
@@ -537,7 +507,7 @@ Ideas we'd love help with (see the
 - [ ] Email/webhook notifications on new responses
 - [x] Response analytics charts
 - [x] Embeddable forms (`<iframe>` / script snippet)
-- [x] i18n (English and Bangla; [more languages welcome](./CONTRIBUTING.md#adding-a-language))
+- [x] Interface texts ready for translation ([add a language](./CONTRIBUTING.md#adding-a-language))
 
 Have another idea? [Open a feature request](https://github.com/SahinurDEV/easy-quick-form/issues/new/choose).
 

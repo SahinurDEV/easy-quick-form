@@ -1,5 +1,4 @@
 import {
-  useCallback,
   useContext,
   useEffect,
   useMemo,
@@ -10,15 +9,9 @@ import {
 import {
   AppI18nContext,
   FormI18nContext,
-  LanguageContext,
   setCurrentAppTranslator,
 } from './context';
-import {
-  DEFAULT_LOCALE,
-  preferredLocale,
-  storeLocale,
-  type Locale,
-} from './locales';
+import { DEFAULT_LOCALE, browserLocale, type Locale } from './locales';
 import {
   getDictionary,
   hasDictionaries,
@@ -126,7 +119,7 @@ export function EnsureFormLanguage({
   children: ReactNode;
   fallback?: ReactNode;
 }) {
-  const [locale] = useState(preferredLocale);
+  const [locale] = useState(browserLocale);
   if (useContext(FormI18nContext)) return children;
 
   return (
@@ -143,24 +136,14 @@ interface AppLanguageProviderProps {
 
 /**
  * The app of the signed-in owner (and the sign-in page): all texts, in the
- * interface language. That is the language chosen in the header, remembered
- * in this browser; without a choice the browser's language, else English.
+ * browser's language when there is a translation, else in English.
  */
 export function AppLanguageProvider({
   children,
   fallback = null,
 }: AppLanguageProviderProps) {
-  const [choice, setChoice] = useState<Locale>(preferredLocale);
-  const { locale, failed } = useLoadedLocale(choice, FORM_AND_APP);
-
-  const setLocale = useCallback((next: Locale) => {
-    storeLocale(next);
-    setChoice(next);
-  }, []);
-  const language = useMemo(
-    () => ({ locale: choice, setLocale }),
-    [choice, setLocale],
-  );
+  const [target] = useState(browserLocale);
+  const { locale, failed } = useLoadedLocale(target, FORM_AND_APP);
 
   const translators = useMemo(
     () =>
@@ -184,12 +167,10 @@ export function AppLanguageProvider({
   if (!translators) return failed ? <LoadFailed /> : fallback;
 
   return (
-    <LanguageContext.Provider value={language}>
-      <FormI18nContext.Provider value={translators.form}>
-        <AppI18nContext.Provider value={translators.app}>
-          {children}
-        </AppI18nContext.Provider>
-      </FormI18nContext.Provider>
-    </LanguageContext.Provider>
+    <FormI18nContext.Provider value={translators.form}>
+      <AppI18nContext.Provider value={translators.app}>
+        {children}
+      </AppI18nContext.Provider>
+    </FormI18nContext.Provider>
   );
 }

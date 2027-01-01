@@ -21,7 +21,6 @@ const app = {
   'common.confirmTitle': 'Are you absolutely sure?',
   'common.confirmDeleteDescription':
     'This action cannot be undone. This will permanently delete your data and remove your data from our servers.',
-  'language.change': 'Change language',
 
   // Header and sign-in
   'nav.createForm': 'Create Form',
@@ -92,9 +91,15 @@ const app = {
   'landing.summary.text':
     'Every question gets a summary: counts for choices, averages for numbers, the latest answers for text. Switch to single responses or a table whenever you need them.',
   'landing.summary.sample': 'Sample data',
-  'landing.language.title': 'Forms in English and বাংলা',
-  'landing.language.text':
-    'Pick the language of the buttons and messages for each form, or let it follow the visitor’s browser. Split a long form into steps, and people answer one part at a time.',
+  'landing.steps.title': 'One step at a time',
+  'landing.steps.text':
+    'Split a long form into steps. People see how far they are, answer one part at a time and can go back to change an answer.',
+  'landing.steps.q1': 'What is your name?',
+  'landing.steps.a1': 'Nadia',
+  'landing.steps.q2': 'How did you hear about us?',
+  'landing.steps.a2': 'From a friend',
+  'landing.steps.q3': 'Anything else we should know?',
+  'landing.steps.a3': 'I will arrive a little late.',
   'landing.host.title': 'Run it on your own server',
   'landing.host.text':
     'Three commands start the app, the API and the database with Docker. The responses stay in your own MongoDB.',
@@ -185,7 +190,7 @@ const app = {
     'Show the form inside a page of your own site, or share its link.',
   'embed.code': 'Embed code',
   'embed.help':
-    'Paste it into the HTML of your page where the form should appear. The short script keeps the frame as tall as the form; without it the form still works, at a fixed height. For a dark page, add {{dark}} after {{embed}}; {{auto}} follows the visitor’s device. To show the form’s buttons and messages in one language whatever the form’s setting, add {{lang}} (or {{langEn}}).',
+    'Paste it into the HTML of your page where the form should appear. The short script keeps the frame as tall as the form; without it the form still works, at a fixed height. For a dark page, add {{dark}} after {{embed}}; {{auto}} follows the visitor’s device.',
   'embed.copyCode': 'Copy code',
   'embed.link': 'Direct link',
   'embed.copyLink': 'Copy link',
@@ -364,11 +369,6 @@ const app = {
   'after.anotherLabel': 'Offer “Submit another response”',
   'after.anotherHelp':
     'A link under the thank-you message that brings back the empty form.',
-  'formLanguage.title': 'Form language',
-  'formLanguage.auto': "Auto (respondent's browser)",
-  'formLanguage.help':
-    'The language of the form page’s own texts: Submit, Next, Back, “Required”, messages. Your questions and options are always shown as you wrote them.',
-  'formLanguage.saved': 'Form language saved',
 
   // Settings
   'settings.title': 'Settings',

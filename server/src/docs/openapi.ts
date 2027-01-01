@@ -325,7 +325,7 @@ const openapiSpec = {
           },
           language: {
             type: 'string',
-            enum: ['auto', 'en', 'bn'],
+            enum: ['auto', 'en'],
             description:
               "Language of the form page's own texts (buttons, messages; never the questions). 'auto' (default) follows the respondent's browser",
           },
@@ -746,7 +746,7 @@ const openapiSpec = {
                     nullable: true,
                   },
                   allowAnotherResponse: { type: 'boolean' },
-                  language: { type: 'string', enum: ['auto', 'en', 'bn'] },
+                  language: { type: 'string', enum: ['auto', 'en'] },
                 },
               },
             },

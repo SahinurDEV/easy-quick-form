@@ -1,7 +1,6 @@
 import { Link, Outlet, NavLink } from 'react-router-dom';
 import UserNav from '../components/header/UserNav';
 import { ThemeToggle } from '../components/header/ThemeToggle';
-import { LanguageSwitcher } from '../components/header/LanguageSwitcher';
 import Logo from '../components/shared/Logo';
 import { useT, type AppKey } from '../i18n';
 
@@ -51,7 +50,6 @@ export default function BaseLayout() {
           </nav>
           <div className="flex shrink-0 items-center gap-1 sm:gap-4">
             <div className="flex items-center gap-1">
-              <LanguageSwitcher />
               <ThemeToggle />
             </div>
             <UserNav />

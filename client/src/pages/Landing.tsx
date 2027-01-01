@@ -3,12 +3,11 @@ import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { CheckIcon, CopyIcon } from 'lucide-react';
 
-import { LanguageSwitcher } from '../components/header/LanguageSwitcher';
 import { ThemeToggle } from '../components/header/ThemeToggle';
 import MiniBuilder from '../components/landing/MiniBuilder';
 import {
-  LanguageShowcase,
   LogicShowcase,
+  StepsShowcase,
   SummaryShowcase,
 } from '../components/landing/Showcases';
 import Logo from '../components/shared/Logo';
@@ -58,7 +57,6 @@ function Header() {
           <Logo compact />
         </Link>
         <div className="flex items-center gap-1 sm:gap-2">
-          <LanguageSwitcher />
           <ThemeToggle />
           <Button variant="ghost" className="hidden gap-2 sm:flex" asChild>
             <a href={REPO_URL}>
@@ -268,8 +266,8 @@ export default function Landing() {
           >
             <SummaryShowcase />
           </Showcase>
-          <Showcase title="landing.language.title" text="landing.language.text">
-            <LanguageShowcase />
+          <Showcase title="landing.steps.title" text="landing.steps.text">
+            <StepsShowcase />
           </Showcase>
         </section>
 

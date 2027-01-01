@@ -1,7 +1,6 @@
 import { Link, Outlet, useLocation } from 'react-router-dom';
 import { Button } from '../components/ui/Button';
 import { ThemeToggle } from '../components/header/ThemeToggle';
-import { LanguageSwitcher } from '../components/header/LanguageSwitcher';
 import Logo from '../components/shared/Logo';
 import { useT } from '../i18n';
 
@@ -18,7 +17,6 @@ export default function AuthLayout() {
           </Link>
           <div className="flex shrink-0 items-center gap-1 sm:gap-6">
             <div className="flex items-center gap-1">
-              <LanguageSwitcher />
               <ThemeToggle />
             </div>
             <Button

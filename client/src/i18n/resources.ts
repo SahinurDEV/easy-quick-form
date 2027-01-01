@@ -22,11 +22,9 @@ type Loader = () => Promise<{ default: Dictionary }>;
 const loaders: Record<Namespace, Record<Locale, Loader>> = {
   form: {
     en: () => import('./locales/en/form'),
-    bn: () => import('./locales/bn/form'),
   },
   app: {
     en: () => import('./locales/en/app'),
-    bn: () => import('./locales/bn/app'),
   },
 };
 

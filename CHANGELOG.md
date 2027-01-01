@@ -6,34 +6,24 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Removed
+
+- The Bangla translation, the language menu and the "Form language" setting: the
+  interface is in English. Forms saved with Bangla, and embeds with `&lang=bn`, now
+  show English buttons and messages. What an owner writes in Bangla is not affected.
+
 ### Added
 
 - **Landing page.** Someone who is not signed in now gets a product page at `/` instead
   of the sign-in box: a small working builder, examples of conditional logic, the summary
-  and form languages, and how to self-host. It is in English and বাংলা, works on a phone
-  and in dark mode, and a new visitor sees it without waiting for the API. Signed-in
-  owners still get the builder at `/`.
+  and steps, and how to self-host. It works on a phone and in dark mode, and a new
+  visitor sees it without waiting for the API. Signed-in owners still get the builder
+  at `/`.
 - **Click to add in the builder.** An element can be clicked as well as dragged, and the
   builder fits on a phone.
 - A logo and icon, one typeface (Figtree), and a description and image for shared links.
 - Dependency overrides for the open `cross-spawn`, `js-yaml`, `semver` and `minimatch`
   advisories; `pnpm audit` reports none.
-- **Interface translations: English and বাংলা (Bangla).** A language switch next to the
-  theme switch changes the app (sign-in, builder, My Forms and its dialogs, settings,
-  messages); it starts from the browser's language, falls back to English and is
-  remembered in the browser. Separately, every form has a **Form language** (My Forms →
-  row menu → Limits & protection): Auto (the respondent's browser), English or বাংলা,
-  for the texts the form page adds on its own (Submit, Next / Back, "Step 2 of 4",
-  required and upload messages, the default closed and thank-you texts, the Turnstile
-  note). It is stored as `submission.language`, validated by the server, written only
-  by the owner and returned by `GET /forms/:id` as `language`. An embedded form takes
-  `&lang=bn` or `&lang=en`, which wins over the setting. What the owner wrote is
-  never translated. In Bangla, numbers and dates of the interface use Bangla digits
-  ("ধাপ ২ / ৪"), `<html lang>` is set, and Bangla text is drawn with Noto Sans Bengali.
-  Texts live in typed dictionaries under `client/src/i18n` (a missing key does not
-  compile, and a test compares the languages), loaded per language on demand: a form
-  page downloads the form texts of one language and none of the app's. See "Languages"
-  in the README and "Adding a language" in CONTRIBUTING.
 - Errors of the public form endpoints now carry a stable `code` next to `message`
   (`FORM_CLOSED`, `REQUIRED_FIELDS`, `TURNSTILE_FAILED`, `TURNSTILE_UNAVAILABLE`,
   `FILES_UNAVAILABLE`, `UPLOADS_UNAVAILABLE`, `UPLOAD_TOO_LARGE`,

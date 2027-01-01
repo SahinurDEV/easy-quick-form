@@ -141,7 +141,7 @@ export const FORM_REDIRECT_URL_MAX_LENGTH = 2048;
  * never the owner's questions): one of the languages the interface is
  * translated into, or `auto` for the language of the respondent's browser.
  */
-export const FORM_LANGUAGES = ['auto', 'en', 'bn'] as const;
+export const FORM_LANGUAGES = ['auto', 'en'] as const;
 export type FormLanguage = (typeof FORM_LANGUAGES)[number];
 export const DEFAULT_FORM_LANGUAGE: FormLanguage = 'auto';
 

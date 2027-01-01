@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 
-import { LOCALES, LOCALE_NAMES, useT, type Locale } from '../../i18n';
+import { useFormT, useT, type AppKey } from '../../i18n';
 import { cn } from '../../lib/utils';
 
 const panelClass = 'rounded-2xl border bg-card p-5 shadow-sm sm:p-7';
@@ -125,71 +125,52 @@ export function SummaryShowcase() {
   );
 }
 
-// What a respondent sees, in each form language. These are samples of a form
-// page, so they stay in that language whatever the interface is in.
-const STEP_TEXTS: Record<
-  Locale,
-  { step: string; question: string; answer: string; back: string; next: string }
-> = {
-  en: {
-    step: 'Step 2 of 3',
-    question: 'How did you hear about us?',
-    answer: 'From a friend',
-    back: 'Back',
-    next: 'Next',
-  },
-  bn: {
-    step: 'ধাপ ২ / ৩',
-    question: 'আমাদের কথা কীভাবে জানলেন?',
-    answer: 'বন্ধুর কাছ থেকে',
-    back: 'পেছনে',
-    next: 'পরের ধাপ',
-  },
-};
+const STEPS = [
+  { question: 'landing.steps.q1', answer: 'landing.steps.a1' },
+  { question: 'landing.steps.q2', answer: 'landing.steps.a2' },
+  { question: 'landing.steps.q3', answer: 'landing.steps.a3' },
+] as const satisfies readonly { question: AppKey; answer: AppKey }[];
 
-/** A step of a multi-step form, in the form language you pick. */
-export function LanguageShowcase() {
+/** A multi-step form: go back and forth between its steps. */
+export function StepsShowcase() {
   const { t } = useT();
-  const [locale, setLocale] = useState<Locale>('bn');
-  const texts = STEP_TEXTS[locale];
+  const { t: f } = useFormT();
+  const [step, setStep] = useState(1);
+  const { question, answer } = STEPS[step];
+  const last = step === STEPS.length - 1;
 
   return (
     <div className={panelClass}>
-      <div
-        role="group"
-        aria-label={t('formLanguage.title')}
-        className="flex gap-2"
-      >
-        {LOCALES.map(value => (
-          <button
-            key={value}
-            type="button"
-            lang={value}
-            aria-pressed={locale === value}
-            onClick={() => setLocale(value)}
-            className={choiceClass(locale === value)}
-          >
-            {LOCALE_NAMES[value]}
-          </button>
-        ))}
+      <p aria-live="polite" className="text-sm text-muted-foreground">
+        {f('form.step', { current: step + 1, total: STEPS.length })}
+      </p>
+      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted">
+        <div
+          className="h-full rounded-full bg-primary transition-[width] motion-reduce:transition-none"
+          style={{ width: `${((step + 1) / STEPS.length) * 100}%` }}
+        />
       </div>
-      <div lang={locale} className="mt-6 border-t pt-5">
-        <p className="text-sm text-muted-foreground">{texts.step}</p>
-        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted">
-          <div className="h-full w-2/3 rounded-full bg-primary" />
-        </div>
-        <p className="mt-5 text-sm font-semibold">{texts.question}</p>
-        <p className="mt-2 flex h-9 items-center rounded-md border bg-background px-3 text-sm">
-          {texts.answer}
-        </p>
-        <div aria-hidden="true" className="mt-5 flex justify-between text-sm">
-          <span className="rounded-md border px-4 py-1.5 font-medium">
-            {texts.back}
-          </span>
-          <span className="rounded-md bg-primary px-4 py-1.5 font-medium text-primary-foreground">
-            {texts.next}
-          </span>
-        </div>
+      <p className="mt-5 text-sm font-semibold">{t(question)}</p>
+      <p className="mt-2 flex h-9 items-center rounded-md border bg-background px-3 text-sm">
+        {t(answer)}
+      </p>
+      <div className="mt-5 flex justify-between">
+        <button
+          type="button"
+          disabled={step === 0}
+          onClick={() => setStep(step - 1)}
+          className={cn(choiceClass(false), 'disabled:invisible')}
+        >
+          {f('form.back')}
+        </button>
+        <button
+          type="button"
+          disabled={last}
+          onClick={() => setStep(step + 1)}
+          className={cn(choiceClass(true), 'disabled:invisible')}
+        >
+          {f('form.next')}
+        </button>
       </div>
     </div>
   );

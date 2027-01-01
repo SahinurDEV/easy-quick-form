@@ -92,13 +92,13 @@ the app). English is the source; its keys are the type every other language must
    product words such as Email, Webhook, CSV and Embed in English. Counted texts come
    in pairs (`…_one`, `…_other`): provide the forms your language has
    (`Intl.PluralRules` decides which one is used).
-2. Add the code to `LOCALES` and its own name to `LOCALE_NAMES` in
+2. Add the code to `LOCALES` in
    `client/src/i18n/locales.ts`, and the two `import()` lines to the loaders in
    `client/src/i18n/resources.ts`.
-3. It is then offered as a **Form language** too, which the server must accept: add
-   the code to `FORM_LANGUAGES` in `packages/validation/src/index.ts` (a test fails
-   until both lists are equal) and to the `language` enum in
-   `server/src/docs/openapi.ts`.
+3. The server must accept it as a form's `language` too: add the code to
+   `FORM_LANGUAGES` in `packages/validation/src/index.ts` (a test fails until both
+   lists are equal) and to the `language` enum in `server/src/docs/openapi.ts`.
+   The app follows the browser's language; there is no language menu yet.
 4. If the UI font has no letters for your script, add a font for it in
    `client/index.html` and to `fontFamily.sans` in `client/tailwind.config.ts`.
 5. Run `pnpm -F @form-builder/client test`: `src/i18n/i18n.test.ts` fails on a missing
