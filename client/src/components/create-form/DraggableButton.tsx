@@ -17,17 +17,27 @@ export const FormElementButton = ({
   label,
   Icon,
   className = '',
-}: FormElementButtonProps & { className?: string }) => (
+  onClick,
+}: FormElementButtonProps & {
+  className?: string;
+  onClick?: () => void;
+}) => (
   <Button
-    variant="secondary"
-    className={`w-full gap-3 whitespace-nowrap px-2 transition-all duration-200 hover:shadow ${className}`}
+    type="button"
+    variant="outline"
+    className={`w-full justify-start gap-2.5 whitespace-nowrap bg-card px-3 shadow-none hover:border-primary hover:bg-card hover:text-primary ${className}`}
+    onClick={onClick}
   >
     <Icon className="h-[18px] w-[18px] shrink-0" />
     <span>{label ?? text}</span>
   </Button>
 );
 
-export default function DraggableButton(props: FormElementButtonProps) {
+/** Drag it into the form, or click it to add it at the end. */
+export default function DraggableButton({
+  onAdd,
+  ...props
+}: FormElementButtonProps & { onAdd: () => void }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: elementTypeOf(props.text),
     data: { element: props },
@@ -40,7 +50,11 @@ export default function DraggableButton(props: FormElementButtonProps) {
       {...listeners}
       {...attributes}
     >
-      <FormElementButton className="cursor-grab" {...props} />
+      <FormElementButton
+        className="lg:cursor-grab"
+        {...props}
+        onClick={onAdd}
+      />
     </li>
   );
 }

@@ -20,6 +20,7 @@ import {
 } from '../components/ui/AlertDialog';
 import type { FormElementsType } from '@form-builder/validation/types';
 import type { FormType } from '../types';
+import Logo from '../components/shared/Logo';
 import axios from '../lib/axios';
 import LoadingSvg from '../assets/loading.svg';
 import Error from './Error';
@@ -172,13 +173,7 @@ const PageHeader = ({ children }: { children?: ReactNode }) => (
   <header className="fixed left-0 right-0 top-0 z-30 border-b bg-background/80 backdrop-blur-sm">
     <div className="mx-auto flex h-16 w-full max-w-[1440px] items-center justify-between gap-3 px-4 sm:px-6">
       <Link to="/" className="shrink-0">
-        {/* The name of the app is not translated. */}
-        <h1
-          lang="en"
-          className="font-cursive text-2xl font-bold text-primary sm:text-3xl"
-        >
-          Easy Quick Form
-        </h1>
+        <Logo />
       </Link>
       {children}
     </div>

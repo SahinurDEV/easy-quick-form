@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Card,
   CardHeader,
@@ -6,6 +7,7 @@ import {
   CardDescription,
   CardContent,
 } from '../../components/ui/Card';
+import { LogoMark } from '../../components/shared/Logo';
 import SignInButtons from '../../components/auth/SignInButtons';
 import { GOOGLE_CLIENT_ID } from '../../utils/constants';
 import { useAuth } from '../../contexts/AuthContext';
@@ -26,9 +28,8 @@ export default function Login() {
   return (
     <Card className="text-center">
       <CardHeader className="space-y-2 pb-4">
-        <CardTitle lang="en" className="font-cursive text-4xl text-primary">
-          Easy Quick Form
-        </CardTitle>
+        <LogoMark className="mx-auto mb-3 h-12 w-12" />
+        <CardTitle>{t('login.title')}</CardTitle>
         <CardDescription>{t('login.tagline')}</CardDescription>
       </CardHeader>
       <CardContent className="pb-8">
@@ -39,6 +40,15 @@ export default function Login() {
             {t('login.notConfigured')}
           </p>
         )}
+        <p className="mt-6 text-sm text-muted-foreground">
+          {t('login.tryFirst')}{' '}
+          <Link
+            to="/demo"
+            className="font-medium text-primary underline underline-offset-4"
+          >
+            {t('login.tryLink')}
+          </Link>
+        </p>
       </CardContent>
     </Card>
   );

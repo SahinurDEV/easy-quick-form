@@ -9,12 +9,14 @@ import { useT } from '../../i18n';
 export default function PersistLogin() {
   const refresh = useRefreshToken();
   const { auth, setAuth, persist } = useAuth();
-  // Only show the spinner when we actually need to restore the session.
-  const [isLoading, setIsLoading] = useState(
-    () => !auth?.accessToken && persist,
-  );
   const navigate = useNavigate();
   const { pathname } = useLocation();
+  // Someone who never signed in here has no session to restore: they get the
+  // landing page at once, without waiting for the API.
+  const isVisitor = pathname === '/' && !auth?.accessToken && !auth?.email;
+  const needsRefresh = !auth?.accessToken && persist && !isVisitor;
+  // Only show the spinner when we actually need to restore the session.
+  const [isLoading, setIsLoading] = useState(needsRefresh);
   const initialized = useRef(false);
   const { t } = useT();
 
@@ -27,27 +29,26 @@ export default function PersistLogin() {
           initialized.current = true;
           await refresh();
         } catch {
-          const href =
-            pathname === '/'
-              ? '/login'
-              : `/login?callbackUrl=${encodeURIComponent(pathname)}`;
-
           setAuth(initialAuthState);
-          navigate(href, { replace: true });
+          // "/" then shows the landing page (see RequireAuth).
+          if (pathname !== '/')
+            navigate(`/login?callbackUrl=${encodeURIComponent(pathname)}`, {
+              replace: true,
+            });
         } finally {
           if (isMounted) setIsLoading(false);
         }
       }
     };
 
-    if (!auth?.accessToken && persist) {
+    if (needsRefresh) {
       verifyRefreshToken();
     }
 
     return () => {
       isMounted = false;
     };
-  }, [refresh, auth, persist, navigate, pathname, setAuth]);
+  }, [refresh, needsRefresh, navigate, pathname, setAuth]);
 
   return !persist ? (
     <Outlet />

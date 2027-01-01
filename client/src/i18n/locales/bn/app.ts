@@ -42,6 +42,91 @@ const app: TranslationOf<typeof en> = {
   'login.googleFailed': 'Google দিয়ে সাইন ইন করা যায়নি!',
   'framing.blocked': 'এই পেজটি অন্য সাইটের ভেতরে দেখানো যায় না।',
   'framing.open': 'নতুন ট্যাবে Easy Quick Form খুলুন',
+  'login.tryFirst': 'শুধু দেখতে চান?',
+  'login.tryLink': 'অ্যাকাউন্ট ছাড়াই বিল্ডার চালিয়ে দেখুন',
+
+  // Landing page
+  'landing.title': 'Easy Quick Form: ফ্রি, ওপেন সোর্স ফর্ম বিল্ডার',
+  'landing.hero.title': 'ফর্ম বানান।\nউত্তর থাকুক আপনার কাছে।',
+  'landing.hero.text':
+    'ফ্রি, ওপেন সোর্স ফর্ম বিল্ডার। প্রশ্নগুলো টেনে বসান, লিংক শেয়ার করুন, উত্তর দেখুন। এখানেই ব্যবহার করুন, অথবা নিজের সার্ভারে চালান।',
+  'landing.hero.try': 'বিল্ডারটি চালিয়ে দেখুন',
+  'landing.hero.source': 'সোর্স কোড দেখুন',
+  'landing.hero.note':
+    'চালিয়ে দেখতে অ্যাকাউন্ট লাগে না। ফর্ম সংরক্ষণ ও শেয়ার করতে Google দিয়ে সাইন ইন করুন।',
+  'landing.try.label': 'বিল্ডারের ছোট একটি সংস্করণ চালিয়ে দেখুন',
+  'landing.try.drag': 'একটি প্রশ্ন টেনে ফর্মে আনুন, অথবা ক্লিক করুন।',
+  'landing.try.press': 'যোগ করতে একটি প্রশ্নে চাপ দিন।',
+  'landing.try.formName': 'ওয়ার্কশপ নিবন্ধন',
+  'landing.try.count_one': '{{count}}টি প্রশ্ন',
+  'landing.try.count_other': '{{count}}টি প্রশ্ন',
+  'landing.try.empty': 'ফর্মটি খালি। শুরু করতে একটি প্রশ্ন যোগ করুন।',
+  'landing.try.remove': '“{{question}}” সরান',
+  'landing.try.note': 'এটি ছোট একটি নমুনা। এখানে কিছুই সংরক্ষণ হয় না।',
+  'landing.try.full': 'নমুনায় এর বেশি ধরে না। পুরো বিল্ডারে আরও আছে।',
+  'landing.try.open': 'পুরো বিল্ডার খুলুন',
+  'landing.sample.single-line': 'আপনার নাম কী?',
+  'landing.sample.multi-line': 'আমাদের আর কিছু জানা দরকার?',
+  'landing.sample.checklist': 'কোন সেশনগুলোতে থাকবেন?',
+  'landing.sample.dropdown': 'কোন সেশনটি আপনার কাছে সবচেয়ে জরুরি?',
+  'landing.sample.date': 'কবে আসবেন?',
+  'landing.sample.switch': 'আপনার কি ল্যাপটপ লাগবে?',
+  'landing.sample.file-upload': 'আপনার পোর্টফোলিও দিন',
+  'landing.sample.optionA': 'ডিজাইন',
+  'landing.sample.optionB': 'ফ্রন্টএন্ড',
+  'landing.sample.optionC': 'ডেটাবেজ',
+  'landing.sample.fileHint': 'ছবি, PDF বা ডকুমেন্ট',
+  'landing.logic.title': 'যেটুকু দরকার, সেটুকুই জিজ্ঞেস করুন',
+  'landing.logic.text':
+    'আগের উত্তর অনুযায়ী পরের প্রশ্ন দেখান। বাকিদের জন্য ফর্মটি ছোট থাকে। উত্তর বদলে দেখুন কীভাবে কাজ করে।',
+  'landing.logic.question': 'সাথে কি কোনো অতিথি আনবেন?',
+  'landing.logic.followUp': 'আপনার অতিথির নাম কী?',
+  'landing.logic.hidden': 'পরের প্রশ্নটি লুকানো আছে।',
+  'landing.logic.rule':
+    'এই প্রশ্নটি দেখান যখন {{question}} প্রশ্নের উত্তর {{answer}}',
+  'landing.summary.title': 'আগে ফলাফল, তারপর খুঁটিনাটি',
+  'landing.summary.text':
+    'প্রতিটি প্রশ্নের একটি সারাংশ পাবেন: বাছাইয়ের সংখ্যা, সংখ্যার গড়, লেখার সর্বশেষ উত্তর। দরকার হলে একটি একটি করে বা টেবিলে দেখুন।',
+  'landing.summary.sample': 'নমুনা তথ্য',
+  'landing.language.title': 'ফর্ম হবে বাংলায়, English-এও',
+  'landing.language.text':
+    'প্রতিটি ফর্মের বোতাম ও বার্তার ভাষা বেছে নিন, অথবা দর্শকের ব্রাউজারের ভাষায় ছেড়ে দিন। লম্বা ফর্ম কয়েক ধাপে ভাগ করুন, সবাই এক এক অংশ করে উত্তর দেবেন।',
+  'landing.host.title': 'নিজের সার্ভারে চালান',
+  'landing.host.text':
+    'তিনটি কমান্ডেই Docker দিয়ে অ্যাপ, API ও ডেটাবেজ চালু হয়। সব উত্তর থাকে আপনার নিজের MongoDB-তে।',
+  'landing.host.need':
+    'Docker লাগবে, আর সাইন ইনের জন্য একটি Google OAuth client ID।',
+  'landing.host.guide': 'সেটআপ গাইড পড়ুন',
+  'landing.host.terminal': 'টার্মিনাল',
+  'landing.host.copy': 'কপি',
+  'landing.host.copied': 'কপি হয়েছে',
+  'landing.host.copyError': 'কমান্ডগুলো কপি করা যায়নি',
+  'landing.more.title': 'সাথে আরও যা আছে',
+  'landing.more.files': 'ফাইল আপলোড',
+  'landing.more.filesText':
+    'ছবি, PDF ও ডকুমেন্ট নিন। শুধু ফর্মের মালিকই সেগুলো ডাউনলোড করতে পারেন।',
+  'landing.more.templates': 'টেমপ্লেট',
+  'landing.more.templatesText':
+    'তৈরি করা ফর্ম থেকে শুরু করুন, তারপর যেকোনো প্রশ্ন বদলে নিন।',
+  'landing.more.embed': 'এমবেড',
+  'landing.more.embedText':
+    'নিজের সাইটের ভেতরেই ফর্ম বসান। ফর্মের সাথে ফ্রেমও বড় হয়।',
+  'landing.more.notify': 'নোটিফিকেশন',
+  'landing.more.notifyText':
+    'প্রতিটি উত্তরের ইমেইল পান, অথবা সাইন করা webhook-এ পাঠান।',
+  'landing.more.limits': 'সীমা ও স্প্যাম সুরক্ষা',
+  'landing.more.limitsText':
+    'নির্দিষ্ট তারিখে বা নির্দিষ্ট সংখ্যক উত্তরের পর ফর্ম বন্ধ করুন, বট দূরে রাখুন।',
+  'landing.more.csv': 'CSV এক্সপোর্ট',
+  'landing.more.csvText': 'সব উত্তর স্প্রেডশিট হিসেবে ডাউনলোড করুন।',
+  'landing.end.title': 'প্রথম ফর্মটি বানিয়ে ফেলুন',
+  'landing.end.text':
+    'পুরোপুরি ফ্রি, উত্তরের সংখ্যারও কোনো সীমা নেই। কোড MIT লাইসেন্সে উন্মুক্ত।',
+  'landing.footer.license': 'MIT লাইসেন্সে ওপেন সোর্স। বানিয়েছেন',
+  'landing.footer.docs': 'ডকুমেন্টেশন',
+  'landing.footer.issues': 'সমস্যা জানান',
+  'landing.footer.privacy': 'গোপনীয়তা',
+  'landing.footer.terms': 'শর্তাবলি',
 
   // Tables
   'table.filter': 'খুঁজুন...',
@@ -336,7 +421,7 @@ const app: TranslationOf<typeof en> = {
   'builder.updateError': 'ফর্ম আপডেট করা যায়নি',
   'builder.empty': 'ফর্মটি খালি!',
   'builder.elementsTitle': 'ফর্ম এলিমেন্ট',
-  'builder.elementsHint': 'এলিমেন্টগুলো টেনে ডান পাশে আনুন',
+  'builder.elementsHint': 'একটি এলিমেন্ট টেনে ফর্মে আনুন, অথবা ক্লিক করুন',
   'builder.searchElements': 'এলিমেন্ট খুঁজুন',
   'builder.noElements': 'কিছু পাওয়া যায়নি',
   'builder.group.layout': 'লেআউট এলিমেন্ট',
@@ -362,7 +447,9 @@ const app: TranslationOf<typeof en> = {
   'builder.element.time': 'সময়',
   'builder.element.file-upload': 'ফাইল আপলোড',
   'builder.dropHere': 'এলিমেন্টটি এখানে ছাড়ুন ...',
-  'builder.dragHere': 'বাম পাশ থেকে একটি এলিমেন্ট টেনে এখানে আনুন',
+  'builder.dragHere': 'আপনার ফর্মটি খালি',
+  'builder.emptyHint':
+    'একটি এলিমেন্ট টেনে এখানে আনুন, তালিকা থেকে ক্লিক করুন, অথবা টেমপ্লেট দিয়ে শুরু করুন।',
   'builder.previewEmpty': 'বিল্ডার ভিউ থেকে কিছু এলিমেন্ট যোগ করুন',
   'builder.addOption': 'অপশন যোগ করুন',
   'builder.optionDefault': 'অপশন {{number}}',

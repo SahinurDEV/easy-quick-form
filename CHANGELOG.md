@@ -8,6 +8,16 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Landing page.** Someone who is not signed in now gets a product page at `/` instead
+  of the sign-in box: a small working builder, examples of conditional logic, the summary
+  and form languages, and how to self-host. It is in English and বাংলা, works on a phone
+  and in dark mode, and a new visitor sees it without waiting for the API. Signed-in
+  owners still get the builder at `/`.
+- **Click to add in the builder.** An element can be clicked as well as dragged, and the
+  builder fits on a phone.
+- A logo and icon, one typeface (Figtree), and a description and image for shared links.
+- Dependency overrides for the open `cross-spawn`, `js-yaml`, `semver` and `minimatch`
+  advisories; `pnpm audit` reports none.
 - **Interface translations: English and বাংলা (Bangla).** A language switch next to the
   theme switch changes the app (sign-in, builder, My Forms and its dialogs, settings,
   messages); it starts from the browser's language, falls back to English and is

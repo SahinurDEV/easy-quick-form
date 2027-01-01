@@ -75,17 +75,20 @@ export default function FormPlayground({
         <section
           ref={setNodeRef}
           className={`flex-grow rounded-lg border-2 border-dashed bg-muted/25 ${
-            isOver ? 'border-muted-foreground' : 'border-border'
+            isOver ? 'border-primary bg-primary-background/40' : 'border-border'
           }`}
         >
           {formElements.length === 0 ? (
-            <p
-              className={`flex h-full items-center justify-center font-medium ${
-                isOver ? 'text-foreground' : 'text-muted-foreground'
-              }`}
-            >
-              {t(isOver ? 'builder.dropHere' : 'builder.dragHere')}
-            </p>
+            <div className="flex h-full min-h-64 flex-col items-center justify-center gap-1.5 p-6 text-center">
+              <p className="text-lg font-semibold">
+                {t(isOver ? 'builder.dropHere' : 'builder.dragHere')}
+              </p>
+              {!isOver && (
+                <p className="max-w-sm text-sm text-muted-foreground">
+                  {t('builder.emptyHint')}
+                </p>
+              )}
+            </div>
           ) : (
             <ScrollArea
               className={
