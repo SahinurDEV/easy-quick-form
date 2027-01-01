@@ -31,7 +31,7 @@ import BubbleMenuEditor from '../shared/BubbleMenuEditor';
 import { downloadCsv, responsesToCsv } from './responsesToCsv';
 import ResponseSummary from './ResponseSummary';
 import ResponsesTable from './ResponsesTable';
-import { LIST_NUMBERS, useT, type AppKey } from '../../i18n';
+import { useT, type AppKey } from '../../i18n';
 
 type FormResponseType = {
   createdAt: string;
@@ -272,10 +272,7 @@ export default function ResponsesDialog({
               hidden={view !== 'responses'}
               className={view === 'responses' ? 'mt-6 h-96' : 'hidden'}
             >
-              <ol
-                className="mx-6 mb-2 list-decimal space-y-4"
-                style={{ listStyleType: LIST_NUMBERS[locale] }}
-              >
+              <ol className="mx-6 mb-2 list-decimal space-y-4">
                 {data[responseNum - 1].response.map(
                   ({ answer, _id, elementType, question }) =>
                     answer !== undefined &&

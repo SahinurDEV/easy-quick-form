@@ -1,7 +1,7 @@
 import { Link, Outlet, NavLink } from 'react-router-dom';
 import UserNav from '../components/header/UserNav';
 import { ThemeToggle } from '../components/header/ThemeToggle';
-import { LanguageSwitcher } from '../components/header/LanguageSwitcher';
+import Logo from '../components/shared/Logo';
 import { useT, type AppKey } from '../i18n';
 
 const navItems: { label: AppKey; href: string }[] = [
@@ -28,13 +28,7 @@ export default function BaseLayout() {
         <div className="mx-auto flex h-16 w-full max-w-[1440px] items-center justify-between gap-2 px-3 sm:px-6">
           {/* No room for the name next to the navigation on a phone. */}
           <Link to="/" className="hidden md:block">
-            {/* The name of the app is not translated. */}
-            <h1
-              lang="en"
-              className="font-cursive text-3xl font-bold text-primary"
-            >
-              Easy Quick Form
-            </h1>
+            <Logo />
           </Link>
           <nav className="min-w-0 flex-1 md:flex-none">
             <ul className="grid h-9 w-full max-w-96 grid-cols-3 items-center justify-center rounded-lg bg-muted p-1 text-muted-foreground md:w-96">
@@ -56,7 +50,6 @@ export default function BaseLayout() {
           </nav>
           <div className="flex shrink-0 items-center gap-1 sm:gap-4">
             <div className="flex items-center gap-1">
-              <LanguageSwitcher />
               <ThemeToggle />
             </div>
             <UserNav />

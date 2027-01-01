@@ -10,15 +10,10 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        // Open Sans has no Bangla letters: Noto Sans Bengali draws those. Its
+        // Figtree has no Bangla letters: Noto Sans Bengali draws those. Its
         // files are only downloaded on pages that show Bangla text.
-        sans: [
-          'Open Sans',
-          'Noto Sans Bengali',
-          ...defaultTheme.fontFamily.sans,
-        ],
+        sans: ['Figtree', 'Noto Sans Bengali', ...defaultTheme.fontFamily.sans],
         mono: ['JetBrains Mono', ...defaultTheme.fontFamily.mono],
-        cursive: 'Dancing Script',
       },
       colors: {
         border: 'hsl(var(--border))',

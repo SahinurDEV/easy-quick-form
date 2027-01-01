@@ -37,8 +37,6 @@ export type SubmissionSettings = {
   /** Respondents are sent here after submitting; wins over the message. */
   redirectUrl: string | null;
   allowAnotherResponse: boolean;
-  /** Language of the form page's own texts, or 'auto'. */
-  language?: string;
   responseCount: number;
   closedReason: 'inactive' | 'date' | 'limit' | null;
 };
@@ -49,24 +47,7 @@ interface Props {
   closeHandler: () => void;
 }
 
-import {
-  FORM_LANGUAGES,
-  LOCALE_NAMES,
-  useFormT,
-  useT,
-  type AppKey,
-  type FormLanguage,
-} from '../../i18n';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '../ui/Select';
-
-const isFormLanguage = (value: unknown): value is FormLanguage =>
-  (FORM_LANGUAGES as readonly unknown[]).includes(value);
+import { useFormT, useT, type AppKey } from '../../i18n';
 
 const MAX_RESPONSES = 1_000_000;
 const MAX_MESSAGE_LENGTH = 500;
@@ -194,7 +175,6 @@ function SubmissionSettingsForm({ formId }: { formId: string }) {
         path={path}
         onSaved={store}
       />
-      <LanguageSection settings={data} path={path} onSaved={store} />
     </div>
   );
 }
@@ -203,72 +183,6 @@ interface SectionProps {
   settings: SubmissionSettings;
   path: string;
   onSaved: (settings: SubmissionSettings) => void;
-}
-
-/**
- * The language of the form page's own texts (never of the questions). This
- * is a setting of the form, for its respondents; the language of the app is
- * chosen in the header.
- */
-function LanguageSection({ settings, path, onSaved }: SectionProps) {
-  const axiosPrivate = useAxiosPrivate();
-  const { t } = useT();
-  const value = isFormLanguage(settings.language) ? settings.language : 'auto';
-
-  const { mutate, isPending } = useMutation({
-    mutationFn: (language: FormLanguage) =>
-      axiosPrivate
-        .patch(path, { language })
-        .then(res => res.data.data.settings as SubmissionSettings),
-    onSuccess: saved => {
-      onSaved(saved);
-      toast.success(t('formLanguage.saved'));
-    },
-    onError: error =>
-      toast.error(fieldError(error, 'language', t('limits.settingError'))),
-  });
-
-  return (
-    <section className="rounded-lg border border-border bg-card p-4 text-card-foreground">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <Label htmlFor="form-language" className="text-sm font-medium">
-          {t('formLanguage.title')}
-        </Label>
-        <Select
-          value={value}
-          disabled={isPending}
-          onValueChange={next => {
-            if (isFormLanguage(next) && next !== value) mutate(next);
-          }}
-        >
-          <SelectTrigger
-            id="form-language"
-            className="w-auto min-w-[11rem] max-w-full gap-2"
-            aria-describedby="form-language-help"
-          >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {FORM_LANGUAGES.map(language => (
-              <SelectItem
-                value={language}
-                key={language}
-                // Each language is named in its own words and script.
-                lang={language === 'auto' ? undefined : language}
-              >
-                {language === 'auto'
-                  ? t('formLanguage.auto')
-                  : LOCALE_NAMES[language]}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-      <p id="form-language-help" className="mt-2 text-sm text-muted-foreground">
-        {t('formLanguage.help')}
-      </p>
-    </section>
-  );
 }
 
 function ProtectionSection({ settings, path, onSaved }: SectionProps) {

@@ -79,8 +79,6 @@ export default function EmbedDialog({ children, formId, closeHandler }: Props) {
                 dark: code('&theme=dark'),
                 embed: code('embed=1'),
                 auto: code('&theme=auto'),
-                lang: code('&lang=bn'),
-                langEn: code('&lang=en'),
               })}
             </p>
             <div className="flex justify-end">

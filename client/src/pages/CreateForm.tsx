@@ -35,6 +35,7 @@ import { Switch } from '../components/ui/Switch';
 import FormPreview from '../components/create-form/FormPreview';
 import TemplatePicker from '../components/create-form/TemplatePicker';
 import { useT } from '../i18n';
+import { elementTypeOf } from '../utils/elementType';
 
 interface Props {
   formType?: 'add' | 'edit';
@@ -70,11 +71,19 @@ export default function CreateForm({ formType = 'add', form }: Props) {
   }, [removeAllFormElements, formType]);
 
   const sensors = useSensors(
-    useSensor(PointerSensor),
+    // The distance keeps a click a click: it adds the element too.
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(KeyboardSensor, {
       coordinateGetter: sortableKeyboardCoordinates,
     }),
   );
+
+  // The first label of a new element is its name, in the language of the
+  // interface: it is the owner's text from then on.
+  const addElement = (element: FormElementButtonProps) => {
+    addFormElement(element.label ?? element.text, elementTypeOf(element.text));
+    setIsDropped(true);
+  };
 
   const axiosPrivate = useAxiosPrivate();
   const { mutate, isPending } = useMutation({
@@ -118,17 +127,13 @@ export default function CreateForm({ formType = 'add', form }: Props) {
       onDragEnd={({ over, active }) => {
         setActiveButton(null);
         if (!over) return;
-        // The first label of a new element is its name, in the language of
-        // the interface: it is the owner's text from then on.
-        const element = active.data.current?.element as FormElementButtonProps;
-        addFormElement(element.label ?? element.text, active.id as string);
-        setIsDropped(true);
+        addElement(active.data.current?.element as FormElementButtonProps);
       }}
     >
-      <div className="flex gap-12">
-        <FormElements isUpdate={formType === 'edit'} />
+      <div className="flex flex-col gap-5 lg:flex-row lg:gap-10">
+        <FormElements isUpdate={formType === 'edit'} onAdd={addElement} />
         <form
-          className="flex flex-grow flex-col"
+          className="flex min-w-0 flex-grow flex-col"
           onSubmit={e => {
             e.preventDefault();
             if (formElements.length === 0) {
@@ -138,8 +143,8 @@ export default function CreateForm({ formType = 'add', form }: Props) {
             mutate();
           }}
         >
-          <section className="mb-3 flex items-center justify-between">
-            <div className="flex items-center gap-3 whitespace-nowrap">
+          <section className="mb-3 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-3 whitespace-nowrap sm:flex-nowrap">
               <label className="font-medium">{t('builder.formName')}</label>
               <Input
                 required

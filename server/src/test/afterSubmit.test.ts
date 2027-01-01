@@ -210,10 +210,10 @@ describe('Form language', () => {
     expect(res.body.data.settings.language).toBe('auto');
   });
 
-  it.each(['bn', 'en', 'auto'])(
+  it.each(['en', 'auto'])(
     'saves %s and tells the form page',
     async language => {
-      await saveSettings({ language: 'bn' });
+      await saveSettings({ language: 'en' });
       const res = await saveSettings({ language });
 
       expect(res.status).toBe(200);
@@ -224,13 +224,14 @@ describe('Form language', () => {
 
   it.each([
     'fr',
-    'BN',
-    'bn-BD',
+    'bn',
+    'EN',
+    'en-GB',
     '',
     '<script>',
     null,
     42,
-    ['bn'],
+    ['en'],
     { $ne: 'en' },
   ])('refuses the language %j', async language => {
     const res = await saveSettings({ language });
@@ -241,45 +242,48 @@ describe('Form language', () => {
   });
 
   it('can only be changed by the owner', async () => {
-    const other = await saveSettings({ language: 'bn' }, otherToken);
+    const other = await saveSettings({ language: 'en' }, otherToken);
     expect(other.status).toBe(404);
 
     const anonymous = await request(app)
       .patch(settingsUrl())
-      .send({ language: 'bn' });
+      .send({ language: 'en' });
     expect(anonymous.status).toBe(401);
 
     // Not through the endpoint that edits the form itself either.
     await request(app)
       .patch(`/api/v1/forms/${formId}`)
       .set(auth(ownerToken))
-      .send({ language: 'bn', submission: { language: 'bn' } });
+      .send({ language: 'en', submission: { language: 'en' } });
 
     expect((await publicForm()).language).toBe('auto');
   });
 
   it('leaves the other settings alone, and they leave it alone', async () => {
-    await saveSettings({ thankYouMessage: 'Thanks', language: 'bn' });
+    await saveSettings({ thankYouMessage: 'Thanks', language: 'en' });
     const res = await saveSettings({ maxResponses: 3 });
 
     expect(res.body.data.settings).toMatchObject({
       thankYouMessage: 'Thanks',
       maxResponses: 3,
-      language: 'bn',
+      language: 'en',
     });
   });
 
-  it("reads a value that is not a known language as 'auto'", async () => {
-    await Form.updateOne(
-      { _id: formId },
-      { $set: { 'submission.language': 'tlh' } },
-    );
+  it.each(['tlh', 'bn'])(
+    "reads a saved language that is not offered (%s) as 'auto'",
+    async language => {
+      await Form.updateOne(
+        { _id: formId },
+        { $set: { 'submission.language': language } },
+      );
 
-    expect((await publicForm()).language).toBe('auto');
-  });
+      expect((await publicForm()).language).toBe('auto');
+    },
+  );
 
   it('shows nothing else of the submission settings to respondents', async () => {
-    await saveSettings({ language: 'bn', maxResponses: 5 });
+    await saveSettings({ language: 'en', maxResponses: 5 });
 
     const form = await publicForm();
     expect(form.submission).toBeUndefined();

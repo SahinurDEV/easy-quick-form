@@ -21,7 +21,6 @@ const app = {
   'common.confirmTitle': 'Are you absolutely sure?',
   'common.confirmDeleteDescription':
     'This action cannot be undone. This will permanently delete your data and remove your data from our servers.',
-  'language.change': 'Change language',
 
   // Header and sign-in
   'nav.createForm': 'Create Form',
@@ -46,6 +45,97 @@ const app = {
   'login.googleFailed': 'Google sign-in failed!',
   'framing.blocked': 'This page cannot be shown inside another site.',
   'framing.open': 'Open Easy Quick Form in a new tab',
+  'login.tryFirst': 'Just looking?',
+  'login.tryLink': 'Try the builder without an account',
+
+  // Landing page
+  'landing.title': 'Easy Quick Form: free, open-source form builder',
+  'landing.hero.title': 'Build the form.\nKeep the answers.',
+  'landing.hero.text':
+    'A free, open-source form builder. Drag your questions into place, share the link and read the responses. Use it here, or run it on your own server.',
+  'landing.hero.try': 'Try the builder',
+  'landing.hero.source': 'View the source',
+  'landing.hero.note':
+    'No account needed to try it. Sign in with Google to save and share a form.',
+  'landing.try.label': 'Try a small version of the builder',
+  'landing.try.drag': 'Drag a question into the form, or click it.',
+  'landing.try.press': 'Tap a question to add it.',
+  'landing.try.formName': 'Workshop sign-up',
+  'landing.try.count_one': '{{count}} question',
+  'landing.try.count_other': '{{count}} questions',
+  'landing.try.empty': 'Your form is empty. Add a question to start.',
+  'landing.try.remove': 'Remove “{{question}}”',
+  'landing.try.note': 'This is a small sample. Nothing here is saved.',
+  'landing.try.full':
+    'That is all the sample holds. The full builder has more.',
+  'landing.try.open': 'Open the full builder',
+  'landing.sample.single-line': 'What is your name?',
+  'landing.sample.multi-line': 'Is there anything we should know?',
+  'landing.sample.checklist': 'Which sessions will you join?',
+  'landing.sample.dropdown': 'Which session matters most to you?',
+  'landing.sample.date': 'When will you arrive?',
+  'landing.sample.switch': 'Do you need a laptop?',
+  'landing.sample.file-upload': 'Share your portfolio',
+  'landing.sample.optionA': 'Design',
+  'landing.sample.optionB': 'Frontend',
+  'landing.sample.optionC': 'Databases',
+  'landing.sample.fileHint': 'Images, PDF or documents',
+  'landing.logic.title': 'Ask only what applies',
+  'landing.logic.text':
+    'Show a question only when an earlier answer calls for it. Everyone else gets a shorter form. Change the answer to see it work.',
+  'landing.logic.question': 'Will you bring a guest?',
+  'landing.logic.followUp': 'What is your guest’s name?',
+  'landing.logic.hidden': 'The next question is hidden.',
+  'landing.logic.rule': 'Show this question when {{question}} is {{answer}}',
+  'landing.summary.title': 'See the result, then the details',
+  'landing.summary.text':
+    'Every question gets a summary: counts for choices, averages for numbers, the latest answers for text. Switch to single responses or a table whenever you need them.',
+  'landing.summary.sample': 'Sample data',
+  'landing.steps.title': 'One step at a time',
+  'landing.steps.text':
+    'Split a long form into steps. People see how far they are, answer one part at a time and can go back to change an answer.',
+  'landing.steps.q1': 'What is your name?',
+  'landing.steps.a1': 'Nadia',
+  'landing.steps.q2': 'How did you hear about us?',
+  'landing.steps.a2': 'From a friend',
+  'landing.steps.q3': 'Anything else we should know?',
+  'landing.steps.a3': 'I will arrive a little late.',
+  'landing.host.title': 'Run it on your own server',
+  'landing.host.text':
+    'Three commands start the app, the API and the database with Docker. The responses stay in your own MongoDB.',
+  'landing.host.need':
+    'You need Docker, and a Google OAuth client ID for sign-in.',
+  'landing.host.guide': 'Read the setup guide',
+  'landing.host.terminal': 'Terminal',
+  'landing.host.copy': 'Copy',
+  'landing.host.copied': 'Copied',
+  'landing.host.copyError': 'Could not copy the commands',
+  'landing.more.title': 'Also in the box',
+  'landing.more.files': 'File uploads',
+  'landing.more.filesText':
+    'Collect images, PDFs and documents. Only the owner of the form can download them.',
+  'landing.more.templates': 'Templates',
+  'landing.more.templatesText':
+    'Start from a ready-made form and change every question.',
+  'landing.more.embed': 'Embedding',
+  'landing.more.embedText':
+    'Put a form inside your own site. The frame grows with the form.',
+  'landing.more.notify': 'Notifications',
+  'landing.more.notifyText':
+    'Get an email for each response, or send it to a signed webhook.',
+  'landing.more.limits': 'Limits and spam protection',
+  'landing.more.limitsText':
+    'Close a form on a date or after a number of responses, and keep bots out.',
+  'landing.more.csv': 'CSV export',
+  'landing.more.csvText': 'Download every response as a spreadsheet.',
+  'landing.end.title': 'Make your first form',
+  'landing.end.text':
+    'It is free and there is no limit on responses. The code is open under the MIT license.',
+  'landing.footer.license': 'Open source under the MIT license. Made by',
+  'landing.footer.docs': 'Documentation',
+  'landing.footer.issues': 'Report a problem',
+  'landing.footer.privacy': 'Privacy',
+  'landing.footer.terms': 'Terms',
 
   // Tables
   'table.filter': 'Filter data...',
@@ -100,7 +190,7 @@ const app = {
     'Show the form inside a page of your own site, or share its link.',
   'embed.code': 'Embed code',
   'embed.help':
-    'Paste it into the HTML of your page where the form should appear. The short script keeps the frame as tall as the form; without it the form still works, at a fixed height. For a dark page, add {{dark}} after {{embed}}; {{auto}} follows the visitor’s device. To show the form’s buttons and messages in one language whatever the form’s setting, add {{lang}} (or {{langEn}}).',
+    'Paste it into the HTML of your page where the form should appear. The short script keeps the frame as tall as the form; without it the form still works, at a fixed height. For a dark page, add {{dark}} after {{embed}}; {{auto}} follows the visitor’s device.',
   'embed.copyCode': 'Copy code',
   'embed.link': 'Direct link',
   'embed.copyLink': 'Copy link',
@@ -279,11 +369,6 @@ const app = {
   'after.anotherLabel': 'Offer “Submit another response”',
   'after.anotherHelp':
     'A link under the thank-you message that brings back the empty form.',
-  'formLanguage.title': 'Form language',
-  'formLanguage.auto': "Auto (respondent's browser)",
-  'formLanguage.help':
-    'The language of the form page’s own texts: Submit, Next, Back, “Required”, messages. Your questions and options are always shown as you wrote them.',
-  'formLanguage.saved': 'Form language saved',
 
   // Settings
   'settings.title': 'Settings',
@@ -343,7 +428,7 @@ const app = {
   'builder.updateError': 'Error updating form',
   'builder.empty': 'Form is empty!',
   'builder.elementsTitle': 'Form Elements',
-  'builder.elementsHint': 'Drag elements to the right',
+  'builder.elementsHint': 'Drag an element into the form, or click it',
   'builder.searchElements': 'Search Elements',
   'builder.noElements': 'No results found',
   'builder.group.layout': 'Layout Elements',
@@ -369,7 +454,9 @@ const app = {
   'builder.element.time': 'Time',
   'builder.element.file-upload': 'File Upload',
   'builder.dropHere': 'Drop the element here ...',
-  'builder.dragHere': 'Drag an element from the left to this area',
+  'builder.dragHere': 'Your form is empty',
+  'builder.emptyHint':
+    'Drag an element here, click one in the list, or start from a template.',
   'builder.previewEmpty': 'Add some form elements in the builder view',
   'builder.addOption': 'Add option',
   'builder.optionDefault': 'Option {{number}}',

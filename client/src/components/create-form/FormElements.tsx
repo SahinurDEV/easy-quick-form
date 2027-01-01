@@ -148,9 +148,10 @@ const elementGroups: {
 
 interface Props {
   isUpdate?: boolean;
+  onAdd: (element: FormElementButtonProps) => void;
 }
 
-export default function FormElements({ isUpdate }: Props) {
+export default function FormElements({ isUpdate, onAdd }: Props) {
   const [searchParams] = useSearchParams();
   const query = searchParams.get('query') ?? '';
 
@@ -170,13 +171,14 @@ export default function FormElements({ isUpdate }: Props) {
           <h3 className="text-sm font-medium text-muted-foreground">
             {t(title)}
           </h3>
-          <ul className="mt-3 grid grid-cols-2 gap-4" ref={parent}>
+          <ul className="mt-3 grid grid-cols-2 gap-2.5" ref={parent}>
             {filteredElements.map(({ text, Icon }, i) => (
               <DraggableButton
                 text={text}
                 label={nameOf(text)}
                 Icon={Icon}
                 key={i}
+                onAdd={() => onAdd({ text, label: nameOf(text), Icon })}
               />
             ))}
           </ul>
@@ -188,10 +190,10 @@ export default function FormElements({ isUpdate }: Props) {
   return (
     <ScrollArea
       className={`${
-        isUpdate ? 'h-[calc(100vh-139px)]' : 'h-[calc(100vh-104px)]'
-      } shrink-0 pr-[26px]`}
+        isUpdate ? 'lg:h-[calc(100vh-139px)]' : 'lg:h-[calc(100vh-104px)]'
+      } h-72 shrink-0 rounded-lg border px-3 pt-3 lg:rounded-none lg:border-0 lg:p-0 lg:pr-[26px]`}
     >
-      <aside className="relative w-80">
+      <aside className="relative w-full p-px lg:w-80">
         <section className="sticky top-0 z-10 space-y-5 bg-background pb-5">
           <div className="space-y-1">
             <h1 className="text-lg font-semibold">

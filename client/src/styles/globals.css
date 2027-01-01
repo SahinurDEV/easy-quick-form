@@ -44,6 +44,14 @@
   }
 }
 
+@layer components {
+  /* Large headings. */
+  .display {
+    letter-spacing: -0.025em;
+    line-height: 1.1;
+  }
+}
+
 /* To show placeholder in tiptap editor */
 .tiptap p.is-editor-empty:first-child::before {
   @apply pointer-events-none float-left h-0 text-ring content-[attr(data-placeholder)];
